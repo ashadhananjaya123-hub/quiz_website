@@ -2,6 +2,8 @@ import express from "express";
 import { requireTeacher, requireStudent, requireAuth } from "../middleware/authMiddleware.js";
 import {
   createQuiz,
+  previewQuiz,
+  getQuizPool,
   getTeacherQuizzes,
   getStudentQuizzes,
   updateQuiz,
@@ -14,8 +16,10 @@ import {
 const router = express.Router();
 
 // Teacher routes
+router.post("/preview", requireTeacher, previewQuiz);
 router.post("/", requireTeacher, createQuiz);
 router.get("/teacher", requireTeacher, getTeacherQuizzes);
+router.get("/:id/pool", requireTeacher, getQuizPool);
 router.put("/:id", requireTeacher, updateQuiz);
 router.delete("/:id", requireTeacher, deleteQuiz);
 
@@ -24,5 +28,6 @@ router.get("/student", requireStudent, getStudentQuizzes);
 router.post("/start", requireStudent, startQuizAttempt);
 router.post("/submit", requireStudent, submitQuizAttempt);
 router.get("/result/:attemptId", requireAuth, getAttemptResult);
+router.get("/results/:attemptId", requireAuth, getAttemptResult);
 
 export default router;

@@ -83,6 +83,8 @@ CREATE TABLE IF NOT EXISTS public.quizzes (
     medium_count INTEGER NOT NULL DEFAULT 0 CHECK (medium_count >= 0),
     hard_count INTEGER NOT NULL DEFAULT 0 CHECK (hard_count >= 0),
     is_published BOOLEAN NOT NULL DEFAULT false,
+    selection_strategy TEXT NOT NULL DEFAULT 'random' CHECK (selection_strategy IN ('manual', 'random', 'hybrid')),
+    manual_question_ids JSONB DEFAULT '[]'::jsonb,
     created_at TIMESTAMPTZ DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL
 );
 
@@ -258,3 +260,14 @@ CREATE POLICY "Authenticated users can delete their uploaded files"
     ON storage.objects FOR DELETE
     TO authenticated
     USING (bucket_id = 'study-materials' AND (auth.uid() = owner OR auth.uid()::text = (storage.foldername(name))[1]));
+
+-- ====================================================================
+-- MIGRATION: SELECTION STRATEGY & MANUAL QUESTION IDS FOR QUIZZES
+-- (Run this in the Supabase SQL editor if upgrading an existing project)
+-- ====================================================================
+ALTER TABLE public.quizzes 
+    ADD COLUMN IF NOT EXISTS selection_strategy TEXT NOT NULL DEFAULT 'random' 
+    CHECK (selection_strategy IN ('manual', 'random', 'hybrid'));
+
+ALTER TABLE public.quizzes 
+    ADD COLUMN IF NOT EXISTS manual_question_ids JSONB DEFAULT '[]'::jsonb;

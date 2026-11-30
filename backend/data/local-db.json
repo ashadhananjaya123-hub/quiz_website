@@ -1,0 +1,93 @@
+{
+  "materials": [],
+  "questions": [
+    {
+      "id": "local_1796042991255_zpue6",
+      "created_at": "2026-11-30T12:49:51.255Z",
+      "material_id": null,
+      "teacher_id": "aaf1b9fa-52c3-4b81-b8fa-c2003c5ee687",
+      "question_text": "What is the primary purpose of the values() method in a Java enum?",
+      "options": [
+        "To return the index of a specific enum constant",
+        "To return an array containing all the values of the enum",
+        "To convert a string to its corresponding enum constant",
+        "To create a new instance of an enum constant"
+      ],
+      "correct_answer": "To return an array containing all the values of the enum",
+      "difficulty": "Easy",
+      "explanation": "According to the document, the Java compiler internally adds the values() method when it creates an enum, and it returns an array containing all the values of the enum.",
+      "status": "pending"
+    },
+    {
+      "id": "local_1796042991255_0l0x4",
+      "created_at": "2026-11-30T12:49:51.255Z",
+      "material_id": null,
+      "teacher_id": "aaf1b9fa-52c3-4b81-b8fa-c2003c5ee687",
+      "question_text": "Which of the following scenarios describes autoboxing in Java wrapper classes?",
+      "options": [
+        "The automatic conversion of a wrapper type into its corresponding primitive type",
+        "The manual conversion of a primitive data type using the valueOf() method",
+        "The automatic conversion of a primitive data type into its corresponding wrapper class",
+        "The conversion of a wrapper object into a String using toString()"
+      ],
+      "correct_answer": "The automatic conversion of a primitive data type into its corresponding wrapper class",
+      "difficulty": "Medium",
+      "explanation": "Autoboxing is defined as the automatic conversion of a primitive data type into its corresponding wrapper class (e.g., int to Integer) as per the document.",
+      "status": "pending"
+    },
+    {
+      "id": "local_1796042991255_5dt5v",
+      "created_at": "2026-11-30T12:49:51.255Z",
+      "material_id": null,
+      "teacher_id": "aaf1b9fa-52c3-4b81-b8fa-c2003c5ee687",
+      "question_text": "Why is it not possible to create an instance of an Enum using the 'new' keyword?",
+      "options": [
+        "Because enums can only implement interfaces",
+        "Because enums contain private constructors only",
+        "Because enums are automatically instantiated at compile time",
+        "Because enums extend the abstract class Enum"
+      ],
+      "correct_answer": "Because enums contain private constructors only",
+      "difficulty": "Hard",
+      "explanation": "The text explicitly states under the question 'Can we create the instance of Enum by new keyword?' that 'No, because it contains private constructors only.'",
+      "status": "pending"
+    },
+    {
+      "id": "local_1796042991255_eg7cg",
+      "created_at": "2026-11-30T12:49:51.255Z",
+      "material_id": null,
+      "teacher_id": "aaf1b9fa-52c3-4b81-b8fa-c2003c5ee687",
+      "question_text": "Which annotation is a marker annotation used exclusively on methods to ensure that a superclass method is actually overridden?",
+      "options": [
+        "@Deprecated",
+        "@Override",
+        "@SuppressWarnings",
+        "@Documented"
+      ],
+      "correct_answer": "@Override",
+      "difficulty": "Easy",
+      "explanation": "The document specifies that @Override is a marker annotation that can be used only on methods to ensure a superclass method is actually overridden and not simply overloaded.",
+      "status": "pending"
+    },
+    {
+      "id": "local_1796042991255_kkbb2",
+      "created_at": "2026-11-30T12:49:51.255Z",
+      "material_id": null,
+      "teacher_id": "aaf1b9fa-52c3-4b81-b8fa-c2003c5ee687",
+      "question_text": "What are the three possible retention values that a @Retention annotation can have in Java?",
+      "options": [
+        "SOURCE, CLASS, RUNTIME",
+        "COMPILE, EXECUTE, RUNTIME",
+        "SOURCE, BYTECODE, JVM",
+        "LOCAL, GLOBAL, RUNTIME"
+      ],
+      "correct_answer": "SOURCE, CLASS, RUNTIME",
+      "difficulty": "Medium",
+      "explanation": "The document lists the three values that the @Retention annotation can have as SOURCE (retained at source level and ignored by compiler), CLASS (retained at compile-time and ignored by JVM), and RUNTIME (retained at runtime).",
+      "status": "pending"
+    }
+  ],
+  "quizzes": [],
+  "quiz_attempts": [],
+  "student_answers": []
+}

@@ -17,6 +17,8 @@ export async function uploadMaterial(req, res) {
   const title = (req.body.title || file.originalname.replace(/\.[^/.]+$/, "")).trim();
   const generateQuestions = req.body.generateQuestions === "true" || req.body.generateQuestions === true;
   const questionCount = parseInt(req.body.questionCount, 10) || 5;
+  const difficultyPreference = req.body.difficultyPreference || "Balanced";
+  const customInstructions = req.body.customInstructions || "";
   const teacherId = req.profile?.id || "default_teacher";
 
   try {
@@ -83,8 +85,12 @@ export async function uploadMaterial(req, res) {
     let generatedQuestions = [];
     if (generateQuestions) {
       try {
-        console.log(`[Upload] Automatically generating ${questionCount} MCQs from uploaded PDF...`);
-        const aiQuestions = await generateMCQsFromPDF(file.path, { count: questionCount });
+        console.log(`[Upload] Automatically generating ${questionCount} MCQs (Difficulty: ${difficultyPreference}) from uploaded PDF...`);
+        const aiQuestions = await generateMCQsFromPDF(file.path, {
+          count: questionCount,
+          customInstructions,
+          difficultyPreference,
+        });
 
         if (isSupabaseConfigured && materialId) {
           const rowsToInsert = aiQuestions.map((q) => ({

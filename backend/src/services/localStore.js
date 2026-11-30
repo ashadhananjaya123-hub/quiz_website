@@ -14,6 +14,7 @@ function getDefaultData() {
     materials: [],
     questions: [],
     quizzes: [],
+    quiz_questions: [],
     quiz_attempts: [],
     student_answers: [],
   };
@@ -24,7 +25,15 @@ function loadData() {
   try {
     if (fs.existsSync(DATA_FILE)) {
       const content = fs.readFileSync(DATA_FILE, "utf-8");
-      return JSON.parse(content);
+      const parsed = JSON.parse(content);
+      return {
+        materials: parsed.materials || [],
+        questions: parsed.questions || [],
+        quizzes: parsed.quizzes || [],
+        quiz_questions: parsed.quiz_questions || [],
+        quiz_attempts: parsed.quiz_attempts || [],
+        student_answers: parsed.student_answers || [],
+      };
     }
   } catch (err) {
     console.warn("Could not read local-db.json, reinitializing:", err.message);
@@ -96,5 +105,20 @@ export const localStore = {
     db[collection] = filtered;
     saveData(db);
     return true;
+  },
+
+  deleteWhere(collection, predicate) {
+    db = loadData();
+    const list = db[collection] || [];
+    const filtered = list.filter((item) => !predicate(item));
+    db[collection] = filtered;
+    saveData(db);
+    return true;
+  },
+
+  query(collection, filterFn) {
+    db = loadData();
+    const list = db[collection] || [];
+    return filterFn ? list.filter(filterFn) : list;
   },
 };

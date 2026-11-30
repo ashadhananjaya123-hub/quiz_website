@@ -95,8 +95,8 @@ export async function getTeacherAnalytics(req, res) {
         .from("quiz_attempts")
         .select(`
           id, score, total_questions, status, started_at, completed_at, student_id,
-          profiles:student_id(full_name, email),
-          quizzes:quiz_id(title)
+          profiles:profiles!fk_quiz_attempts_student(full_name, email),
+          quizzes:quizzes!fk_quiz_attempts_quiz(title)
         `)
         .in("quiz_id", quizIds)
         .order("started_at", { ascending: false });
@@ -202,8 +202,8 @@ export async function getQuizAnalytics(req, res) {
       .from("quiz_attempts")
       .select(`
         id, score, total_questions, started_at, completed_at,
-        profiles:student_id(full_name, email),
-        student_answers(question_id, is_correct, selected_option)
+        profiles:profiles!fk_quiz_attempts_student(full_name, email),
+        student_answers:student_answers!fk_student_answers_attempt(question_id, is_correct, selected_option)
       `)
       .eq("quiz_id", quizId)
       .eq("status", "completed");
@@ -290,7 +290,7 @@ export async function getStudentAnalytics(req, res) {
       .from("quiz_attempts")
       .select(`
         id, quiz_id, score, total_questions, status, started_at, completed_at,
-        quizzes:quiz_id(title, duration_minutes)
+        quizzes:quizzes!fk_quiz_attempts_quiz(title, duration_minutes)
       `)
       .eq("student_id", studentId)
       .order("started_at", { ascending: false });
