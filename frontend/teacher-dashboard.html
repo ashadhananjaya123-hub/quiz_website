@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Teacher Dashboard - AI Quiz System</title>
+  <title>Teacher Portal - AI Quiz Studio</title>
   <link rel="stylesheet" href="css/styles.css" />
   <link rel="stylesheet" href="css/components.css" />
 </head>
@@ -13,7 +13,12 @@
     <!-- Sidebar Navigation -->
     <aside class="sidebar">
       <div class="sidebar-header">
-        <div class="logo-badge">✦</div>
+        <div class="logo-mark">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+            <path d="m9 9.5 2 2 4-4"/>
+          </svg>
+        </div>
         <div>
           <div class="sidebar-title">AI Quiz Studio</div>
           <div class="sidebar-subtitle">Teacher Portal</div>
@@ -21,25 +26,35 @@
       </div>
 
       <nav class="sidebar-nav">
-        <a class="nav-item active" data-section="dashboard-section">
-          <span class="nav-icon">📊</span>
-          <span>Dashboard</span>
+        <a class="nav-item active" data-section="dashboard-section" data-heading="Teacher Overview">
+          <span class="nav-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+          </span>
+          <span>Overview</span>
         </a>
-        <a class="nav-item" data-section="upload-section">
-          <span class="nav-icon">📄</span>
-          <span>Upload PDF</span>
+        <a class="nav-item" data-section="upload-section" data-heading="Upload PDF & Topic AI">
+          <span class="nav-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+          </span>
+          <span>Upload & Generate</span>
         </a>
-        <a class="nav-item" data-section="questions-section">
-          <span class="nav-icon">🗂️</span>
+        <a class="nav-item" data-section="questions-section" data-heading="Question Bank">
+          <span class="nav-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/></svg>
+          </span>
           <span>Question Bank</span>
         </a>
-        <a class="nav-item" data-section="create-quiz-section">
-          <span class="nav-icon">📝</span>
-          <span>Create Quiz</span>
+        <a class="nav-item" data-section="create-quiz-section" data-heading="Quizzes & Builder">
+          <span class="nav-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          </span>
+          <span>Quizzes & Builder</span>
         </a>
-        <a class="nav-item" data-section="analytics-section">
-          <span class="nav-icon">📈</span>
-          <span>Student Results</span>
+        <a class="nav-item" data-section="analytics-section" data-heading="Analytics & Gradebook">
+          <span class="nav-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+          </span>
+          <span>Analytics & Export</span>
         </a>
       </nav>
 
@@ -51,7 +66,12 @@
             <div class="user-role-tag">Instructor</div>
           </div>
         </div>
-        <button class="btn btn-secondary btn-sm" onclick="Auth.clearSession()" title="Sign Out">🚪</button>
+        <div class="sidebar-actions">
+          <button type="button" class="icon-btn-dark" data-theme-toggle onclick="Theme.toggle()" title="Toggle theme"></button>
+          <button type="button" class="icon-btn-dark" onclick="Auth.clearSession()" title="Sign Out" aria-label="Sign Out">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+          </button>
+        </div>
       </div>
     </aside>
 
@@ -59,11 +79,11 @@
     <main class="main-wrapper">
       <header class="top-navbar">
         <div class="page-title" id="page-heading">Teacher Overview</div>
-        <div style="display: flex; gap: 12px; align-items: center;">
-          <button class="btn btn-primary btn-sm" onclick="document.querySelector('[data-section=\'upload-section\']').click()">
-            + Upload PDF
+        <div class="top-navbar-actions">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="switchTeacherSection('upload-section')">
+            + Upload / Notes
           </button>
-          <button class="btn btn-secondary btn-sm" onclick="document.querySelector('[data-section=\'create-quiz-section\']').click()">
+          <button type="button" class="btn btn-primary btn-sm" onclick="switchTeacherSection('create-quiz-section')">
             + New Quiz
           </button>
         </div>
@@ -77,35 +97,27 @@
         <section id="dashboard-section" class="tab-section">
           <div class="stats-grid">
             <div class="stat-card">
-              <div class="stat-info">
-                <div class="stat-label">Total Quizzes</div>
-                <div class="stat-value" id="stat-total-quizzes">0</div>
-              </div>
-              <div class="stat-icon-wrapper" style="background: var(--primary-light); color: var(--primary);">📝</div>
+              <div class="stat-label">Total Quizzes</div>
+              <div class="stat-value" id="stat-total-quizzes">0</div>
+              <div class="stat-meta">Active & draft assessments</div>
             </div>
 
             <div class="stat-card">
-              <div class="stat-info">
-                <div class="stat-label">Question Bank</div>
-                <div class="stat-value" id="stat-total-questions">0</div>
-              </div>
-              <div class="stat-icon-wrapper" style="background: var(--secondary-light); color: var(--secondary);">🗂️</div>
+              <div class="stat-label">Question Bank</div>
+              <div class="stat-value" id="stat-total-questions">0</div>
+              <div class="stat-meta">Authored & AI-generated items</div>
             </div>
 
             <div class="stat-card">
-              <div class="stat-info">
-                <div class="stat-label">Students Tested</div>
-                <div class="stat-value" id="stat-total-students">0</div>
-              </div>
-              <div class="stat-icon-wrapper" style="background: var(--success-light); color: var(--success);">🎓</div>
+              <div class="stat-label">Students Tested</div>
+              <div class="stat-value" id="stat-total-students">0</div>
+              <div class="stat-meta">Unique learners evaluated</div>
             </div>
 
             <div class="stat-card">
-              <div class="stat-info">
-                <div class="stat-label">Average Score</div>
-                <div class="stat-value" id="stat-avg-score">0%</div>
-              </div>
-              <div class="stat-icon-wrapper" style="background: var(--warning-light); color: var(--warning);">⭐</div>
+              <div class="stat-label">Average Score</div>
+              <div class="stat-value" id="stat-avg-score">0%</div>
+              <div class="stat-meta">Across completed attempts</div>
             </div>
           </div>
 
@@ -115,6 +127,9 @@
                 <div class="card-title">Recent Student Activity</div>
                 <div class="card-subtitle">Live evaluation log of submitted quizzes</div>
               </div>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="switchTeacherSection('analytics-section')">
+                View Full Analytics
+              </button>
             </div>
             <div class="table-responsive">
               <table class="table">
@@ -140,37 +155,71 @@
         </section>
 
         <!-- ==========================================
-             SECTION 2: UPLOAD PDF & GENERATE MCQS
+             SECTION 2: UPLOAD PDF OR TOPIC NOTES & REVIEW
              ========================================== -->
         <section id="upload-section" class="tab-section" style="display: none;">
-          <div class="card" style="margin-bottom: 24px;">
+          <!-- SUBJECT FOLDERS BAR -->
+          <div class="card">
             <div class="card-header">
               <div>
-                <div class="card-title">Upload Study Material</div>
-                <div class="card-subtitle">Upload lecture notes or textbook chapters in PDF format for Gemini AI question generation</div>
+                <div class="card-title">Subject Folders</div>
+                <div class="card-subtitle">Separate study materials by subject, upload multiple files, and sort within each folder</div>
+              </div>
+              <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                <input type="text" id="new-folder-name" class="form-input" style="width: 200px; min-height: 36px; padding: 6px 10px;" placeholder="New subject folder..." onkeydown="if(event.key==='Enter'){event.preventDefault(); handleCreateFolder();}" />
+                <button type="button" class="btn btn-secondary btn-sm" onclick="handleCreateFolder()">+ Create Folder</button>
+              </div>
+            </div>
+            <div id="active-folder-bar" class="folder-strip">
+              <button type="button" class="folder-chip active">All Subjects</button>
+            </div>
+          </div>
+
+          <!-- MULTI-FILE UPLOAD & TOPIC GENERATION -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Upload Files &amp; Generate Questions</div>
+                <div class="card-subtitle">Upload one or multiple PDFs into a subject folder, or paste lecture notes to generate MCQs</div>
+              </div>
+              <div class="segmented-control" role="tablist">
+                <button type="button" class="segmented-btn active" id="mode-btn-pdf" onclick="switchIngestMode('pdf')">Upload PDF(s)</button>
+                <button type="button" class="segmented-btn" id="mode-btn-topic" onclick="switchIngestMode('topic')">Topic / Notes</button>
               </div>
             </div>
 
+            <!-- Panel A: Multi-File PDF Upload -->
             <form id="pdf-upload-form" enctype="multipart/form-data">
-              <div class="form-group">
-                <label class="form-label">Material Title</label>
-                <input type="text" name="title" class="form-input" placeholder="e.g. Chapter 4: Java Annotations and Enums" required />
-              </div>
+              <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px;">
+                <div class="form-group">
+                  <label class="form-label">Subject Folder</label>
+                  <select id="upload-folder-select" name="folder" class="form-select">
+                    <option value="General">General</option>
+                  </select>
+                </div>
 
-              <div class="form-group">
-                <label class="form-label">Select PDF Document</label>
-                <div class="upload-dropzone" onclick="document.getElementById('pdf-file-input').click()">
-                  <div class="dropzone-icon">📁</div>
-                  <div style="font-weight: 600; font-size: 15px;">Click to browse or drop PDF here</div>
-                  <div style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">Max file size: 25 MB</div>
-                  <div id="file-name-display" style="margin-top: 10px; font-weight: 600; color: var(--primary);"></div>
-                  <input type="file" id="pdf-file-input" name="pdf" accept="application/pdf" style="display: none;" required />
+                <div class="form-group">
+                  <label class="form-label">Material Title / Prefix (Optional for multiple files)</label>
+                  <input type="text" id="pdf-title-input" name="title" class="form-input" placeholder="Uses each PDF filename if left blank" />
                 </div>
               </div>
 
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
+              <div class="form-group">
+                <label class="form-label">PDF Documents (Single or Multiple)</label>
+                <div class="upload-dropzone" id="pdf-dropzone" onclick="document.getElementById('pdf-file-input').click()">
+                  <div class="dropzone-icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
+                  </div>
+                  <div style="font-weight: 600; font-size: 14.5px; color: var(--text-main);">Click to browse or drop one or multiple PDF files here</div>
+                  <div style="font-size: 12.5px; color: var(--text-muted); margin-top: 4px;">Up to 15 PDFs per batch, max 25 MB each</div>
+                  <div id="file-name-display" class="file-queue-list"></div>
+                  <input type="file" id="pdf-file-input" name="pdfs" accept="application/pdf" multiple style="display: none;" />
+                </div>
+              </div>
+
+              <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px;">
                 <div class="form-group">
-                  <label class="form-label">Number of MCQs to Generate</label>
+                  <label class="form-label">Questions to Generate per File</label>
                   <select name="questionCount" class="form-select">
                     <option value="5">5 Questions (Fast)</option>
                     <option value="10" selected>10 Questions</option>
@@ -190,74 +239,165 @@
                 </div>
               </div>
 
-              <div class="form-group" style="margin-bottom: 16px;">
-                <label class="form-label">Custom AI Instructions (Optional)</label>
-                <textarea name="customInstructions" class="form-textarea" rows="2" placeholder="e.g. Focus on exception handling, lambda expressions, and memory management. Ensure distractors are realistic."></textarea>
+              <div class="form-group">
+                <label class="form-label">Custom Instructions (Optional)</label>
+                <textarea name="customInstructions" class="form-textarea" rows="2" placeholder="e.g. Focus on edge cases and conceptual reasoning with plausible distractors."></textarea>
               </div>
 
-              <div class="form-group" style="display: flex; align-items: center; margin-bottom: 20px;">
-                <label style="display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer;">
-                  <input type="checkbox" name="generateQuestions" value="true" checked style="width: 18px; height: 18px;" />
-                  <span>Auto-generate MCQs with Gemini AI immediately upon upload</span>
+              <div class="form-group" style="display: flex; gap: 20px; flex-wrap: wrap;">
+                <label style="display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13.5px; cursor: pointer;">
+                  <input type="checkbox" name="generateQuestions" value="true" checked style="width: 16px; height: 16px;" />
+                  <span>Auto-generate MCQs immediately upon upload</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13.5px; cursor: pointer;">
+                  <input type="checkbox" name="autoApprove" value="true" style="width: 16px; height: 16px;" />
+                  <span>Auto-approve generated questions for Quiz Builder</span>
                 </label>
               </div>
 
-              <button type="submit" class="btn btn-primary" id="upload-submit-btn" style="padding: 12px 24px;">
-                Upload & Generate MCQs
+              <button type="submit" class="btn btn-primary" id="upload-submit-btn">
+                Upload &amp; Generate MCQs
+              </button>
+            </form>
+
+            <!-- Panel B: Topic / Notes Generation -->
+            <form id="topic-generate-form" style="display: none;">
+              <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px;">
+                <div class="form-group">
+                  <label class="form-label">Subject Folder</label>
+                  <select id="topic-folder-select" class="form-select">
+                    <option value="General">General</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label">Topic or Module Title <span style="color: var(--danger);">*</span></label>
+                  <input type="text" id="topic-title" class="form-input" placeholder="e.g. ACID Transactions &amp; Database Indexing" required />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">Lecture Notes or Key Concepts (Optional if Topic is provided)</label>
+                <textarea id="topic-content" class="form-textarea" rows="5" placeholder="Paste lecture notes, syllabus bullets, or textbook excerpts here..."></textarea>
+              </div>
+
+              <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px;">
+                <div class="form-group">
+                  <label class="form-label">Number of MCQs</label>
+                  <select id="topic-count" class="form-select">
+                    <option value="5" selected>5 Questions</option>
+                    <option value="10">10 Questions</option>
+                    <option value="15">15 Questions</option>
+                    <option value="20">20 Questions</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label">Difficulty Preference</label>
+                  <select id="topic-difficulty" class="form-select">
+                    <option value="Balanced" selected>Balanced (Mixed Easy, Medium, Hard)</option>
+                    <option value="Easy">Easy Emphasis</option>
+                    <option value="Medium">Medium Emphasis</option>
+                    <option value="Hard">Hard Emphasis</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">Custom Instructions (Optional)</label>
+                <textarea id="topic-instructions" class="form-textarea" rows="2" placeholder="e.g. Emphasize scenario-based debugging questions."></textarea>
+              </div>
+
+              <div class="form-group">
+                <label style="display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13.5px; cursor: pointer;">
+                  <input type="checkbox" id="topic-auto-approve" style="width: 16px; height: 16px;" />
+                  <span>Auto-approve generated questions directly into Question Bank</span>
+                </label>
+              </div>
+
+              <button type="submit" class="btn btn-primary" id="topic-submit-btn">
+                Generate MCQs from Notes
               </button>
             </form>
           </div>
 
-          <!-- GENERATED QUESTIONS REVIEW CONTAINER (SHOWN IMMEDIATELY AFTER GENERATION) -->
-          <div class="card" id="generated-review-card" style="margin-bottom: 24px;">
-            <div class="card-header">
-              <div>
-                <div class="card-title">🔍 AI-Generated Questions Review</div>
-                <div class="card-subtitle">Review, edit, and approve questions generated by Gemini before committing them to the Question Bank.</div>
-              </div>
-            </div>
-
-            <!-- Stats Bar -->
-            <div class="review-stats-bar" id="gen-stats-bar">
-              <div class="review-stat-pill">Generated: <strong id="gen-stat-total">0</strong></div>
-              <div class="review-stat-pill" style="color: #047857;">Approved: <strong id="gen-stat-approved">0</strong></div>
-              <div class="review-stat-pill" style="color: #b45309;">Pending: <strong id="gen-stat-pending">0</strong></div>
-              <div class="review-stat-pill" style="color: #b91c1c;">Rejected: <strong id="gen-stat-rejected">0</strong></div>
-            </div>
-
-            <!-- Bulk Toolbar -->
-            <div class="bulk-toolbar" id="gen-bulk-toolbar">
-              <div class="bulk-actions-group">
-                <label style="display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer;">
-                  <input type="checkbox" id="gen-select-all" style="width: 16px; height: 16px;" />
-                  <span>Select All</span>
-                </label>
-                <span id="gen-selected-count" style="font-size: 13px; color: var(--text-muted); margin-left: 6px;">(0 selected)</span>
-              </div>
-              <div class="bulk-actions-group">
-                <button type="button" class="btn btn-success btn-sm" id="gen-btn-bulk-approve" onclick="handleGenBulkApprove()">✓ Approve Selected</button>
-                <button type="button" class="btn btn-danger btn-sm" id="gen-btn-bulk-reject" onclick="handleGenBulkReject()">✕ Reject Selected</button>
-                <button type="button" class="btn btn-secondary btn-sm" id="gen-btn-bulk-delete" style="color: var(--danger);" onclick="handleGenBulkDelete()">🗑 Delete Selected</button>
-                <button type="button" class="btn btn-primary btn-sm" id="gen-btn-approve-all" onclick="handleGenApproveAll()">✓ Approve All Questions</button>
-              </div>
-            </div>
-
-            <div id="generated-questions-list">
-              <div style="text-align: center; padding: 30px; color: var(--text-muted); background: #f8fafc; border-radius: var(--radius-md);">
-                No generated questions currently in review. Upload a PDF or click "Generate More MCQs" below to generate questions.
-              </div>
-            </div>
-          </div>
-
+          <!-- FOLDER MATERIALS LIBRARY WITH SORTING -->
           <div class="card">
             <div class="card-header">
               <div>
-                <div class="card-title">Uploaded Materials</div>
-                <div class="card-subtitle">Previously uploaded lecture materials in your storage</div>
+                <div class="card-title">Folder Files &amp; Sorting</div>
+                <div class="card-subtitle" id="materials-folder-subtitle">Showing files in All Subjects</div>
+              </div>
+              <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                <label for="materials-sort-select" style="font-size: 12.5px; font-weight: 600; color: var(--text-muted);">Sort:</label>
+                <select id="materials-sort-select" class="form-select" style="width: 175px; min-height: 36px; padding: 6px 10px;" onchange="loadMaterialsList()">
+                  <option value="manual">Custom Folder Order</option>
+                  <option value="newest" selected>Newest Uploaded</option>
+                  <option value="oldest">Oldest First</option>
+                  <option value="name">Name (A - Z)</option>
+                  <option value="questions">Most Questions</option>
+                </select>
               </div>
             </div>
             <div id="materials-list-container">
               <p style="color: var(--text-muted); padding: 16px;">Loading materials...</p>
+            </div>
+          </div>
+
+          <!-- ALL GENERATED QUESTIONS REVIEW & SELECTION -->
+          <div class="card" id="generated-review-card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Generated Questions &amp; Selection</div>
+                <div class="card-subtitle">View all generated questions, approve or edit them, or select questions directly for a quiz</div>
+              </div>
+              <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                <select id="gen-view-scope" class="form-select" style="width: 175px; min-height: 36px; padding: 6px 10px;" onchange="handleGenScopeChange()">
+                  <option value="all">All Questions</option>
+                  <option value="latest">Latest Upload Batch</option>
+                  <option value="folder">Active Subject Folder</option>
+                  <option value="file">Specific File</option>
+                </select>
+                <select id="gen-file-filter" class="form-select" style="width: 190px; min-height: 36px; padding: 6px 10px; display: none;" onchange="loadGeneratedQuestionsByScope()">
+                  <option value="">Select a file...</option>
+                </select>
+                <select id="gen-status-filter" class="form-select" style="width: 135px; min-height: 36px; padding: 6px 10px;" onchange="renderGeneratedQuestionsReview()">
+                  <option value="all">All Statuses</option>
+                  <option value="pending">Pending</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="review-stats-bar" id="gen-stats-bar">
+              <div class="review-stat-pill">Showing: <strong id="gen-stat-total">0</strong></div>
+              <div class="review-stat-pill" style="color: var(--success-text);">Approved: <strong id="gen-stat-approved">0</strong></div>
+              <div class="review-stat-pill" style="color: var(--warning-text);">Pending: <strong id="gen-stat-pending">0</strong></div>
+              <div class="review-stat-pill" style="color: var(--danger-text);">Rejected: <strong id="gen-stat-rejected">0</strong></div>
+            </div>
+
+            <div class="bulk-toolbar" id="gen-bulk-toolbar">
+              <div class="bulk-actions-group">
+                <label style="display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; cursor: pointer;">
+                  <input type="checkbox" id="gen-select-all" style="width: 16px; height: 16px;" />
+                  <span>Select All Shown</span>
+                </label>
+                <span id="gen-selected-count" style="font-size: 12.5px; color: var(--text-muted);">(0 selected)</span>
+              </div>
+              <div class="bulk-actions-group">
+                <button type="button" class="btn btn-success btn-sm" id="gen-btn-bulk-approve" onclick="handleGenBulkApprove()">Approve Selected</button>
+                <button type="button" class="btn btn-danger btn-sm" id="gen-btn-bulk-reject" onclick="handleGenBulkReject()">Reject Selected</button>
+                <button type="button" class="btn btn-ghost-danger btn-sm" id="gen-btn-bulk-delete" onclick="handleGenBulkDelete()">Delete Selected</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="gen-btn-approve-all" onclick="handleGenApproveAll()">Approve All Shown</button>
+                <button type="button" class="btn btn-primary btn-sm" id="gen-btn-send-builder" onclick="sendSelectedToQuizBuilder()">Use Selected in Quiz Builder</button>
+              </div>
+            </div>
+
+            <div id="generated-questions-list">
+              <div style="text-align: center; padding: 28px; color: var(--text-muted); background: var(--bg-subtle); border-radius: var(--radius-sm);">
+                No generated questions currently in review. Upload PDFs or generate from topic notes above.
+              </div>
             </div>
           </div>
         </section>
@@ -266,14 +406,13 @@
              SECTION 3: QUESTION BANK
              ========================================== -->
         <section id="questions-section" class="tab-section" style="display: none;">
-          <!-- Filter Card -->
           <div class="card" style="margin-bottom: 16px;">
-            <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center; justify-content: space-between;">
-              <div style="flex: 2; min-width: 240px;">
-                <input type="text" id="question-search-input" class="form-input" placeholder="🔍 Search question text, options, or explanation..." />
+            <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between;">
+              <div style="flex: 2; min-width: 220px;">
+                <input type="text" id="question-search-input" class="form-input" placeholder="Search question text, options, or explanation..." />
               </div>
-              <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                <select id="filter-status" class="form-select" style="width: 140px;">
+              <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                <select id="filter-status" class="form-select" style="width: 145px;">
                   <option value="all">All Statuses</option>
                   <option value="approved">Approved</option>
                   <option value="pending" selected>Pending Review</option>
@@ -287,61 +426,67 @@
                   <option value="Hard">Hard</option>
                 </select>
 
-                <select id="filter-material" class="form-select" style="min-width: 160px; max-width: 220px;">
-                  <option value="all">All Source Materials</option>
+                <select id="filter-folder" class="form-select" style="width: 160px;">
+                  <option value="all">All Folders</option>
                 </select>
 
-                <button class="btn btn-primary" onclick="triggerAIGeneration(null)">
+                <select id="filter-material" class="form-select" style="min-width: 150px; max-width: 210px;">
+                  <option value="all">All Files</option>
+                </select>
+
+                <button type="button" class="btn btn-secondary" onclick="openDuplicatesModal()">
+                  Scan Duplicates
+                </button>
+                <button type="button" class="btn btn-secondary" onclick="openCreateQuestionModal()">
+                  + New Question
+                </button>
+                <button type="button" class="btn btn-primary" onclick="triggerAIGeneration(null)">
                   + AI Generate
                 </button>
               </div>
             </div>
           </div>
 
-          <!-- Accurate Question Bank Stats Bar -->
           <div class="review-stats-bar" id="qb-stats-bar">
             <div class="review-stat-pill">Total: <strong id="qb-stat-total">0</strong></div>
-            <div class="review-stat-pill" style="color: #047857;">Approved: <strong id="qb-stat-approved">0</strong></div>
-            <div class="review-stat-pill" style="color: #b45309;">Pending: <strong id="qb-stat-pending">0</strong></div>
-            <div class="review-stat-pill" style="color: #b91c1c;">Rejected: <strong id="qb-stat-rejected">0</strong></div>
-            <span style="color: var(--border-color);">|</span>
+            <div class="review-stat-pill" style="color: var(--success-text);">Approved: <strong id="qb-stat-approved">0</strong></div>
+            <div class="review-stat-pill" style="color: var(--warning-text);">Pending: <strong id="qb-stat-pending">0</strong></div>
+            <div class="review-stat-pill" style="color: var(--danger-text);">Rejected: <strong id="qb-stat-rejected">0</strong></div>
+            <span class="meta-sep">|</span>
             <div class="review-stat-pill pool-badge easy">Easy: <strong id="qb-stat-easy">0</strong></div>
             <div class="review-stat-pill pool-badge medium">Med: <strong id="qb-stat-med">0</strong></div>
             <div class="review-stat-pill pool-badge hard">Hard: <strong id="qb-stat-hard">0</strong></div>
           </div>
 
-          <!-- Question Bank Bulk Actions Toolbar -->
           <div class="bulk-toolbar" id="qb-bulk-toolbar">
             <div class="bulk-actions-group">
-              <label style="display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer;">
+              <label style="display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; cursor: pointer;">
                 <input type="checkbox" id="qb-select-all" style="width: 16px; height: 16px;" />
                 <span>Select All on Page</span>
               </label>
-              <span id="qb-selected-count" style="font-size: 13px; color: var(--text-muted); margin-left: 6px;">(0 selected)</span>
+              <span id="qb-selected-count" style="font-size: 12.5px; color: var(--text-muted);">(0 selected)</span>
             </div>
             <div class="bulk-actions-group">
-              <button type="button" class="btn btn-success btn-sm" onclick="handleQBBulkStatus('approved')">✓ Approve Selected</button>
-              <button type="button" class="btn btn-danger btn-sm" onclick="handleQBBulkStatus('rejected')">✕ Reject Selected</button>
-              <button type="button" class="btn btn-secondary btn-sm" onclick="handleQBBulkStatus('pending')">↩ Return to Pending</button>
-              <button type="button" class="btn btn-secondary btn-sm" style="color: var(--danger);" onclick="handleQBBulkDelete()">🗑 Delete Selected</button>
+              <button type="button" class="btn btn-success btn-sm" onclick="handleQBBulkStatus('approved')">Approve Selected</button>
+              <button type="button" class="btn btn-danger btn-sm" onclick="handleQBBulkStatus('rejected')">Reject Selected</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="handleQBBulkStatus('pending')">Return to Pending</button>
+              <button type="button" class="btn btn-ghost-danger btn-sm" onclick="handleQBBulkDelete()">Delete Selected</button>
             </div>
           </div>
 
-          <!-- Questions Cards Container -->
           <div id="questions-container">
             <div style="text-align: center; padding: 40px;"><span class="spinner"></span> Loading questions...</div>
           </div>
 
-          <!-- Pagination Wrapper -->
           <div class="pagination-wrapper" id="qb-pagination-wrapper">
             <div style="font-size: 13px; color: var(--text-muted);" id="qb-showing-text">
               Showing questions...
             </div>
             <div class="pagination-controls">
-              <button type="button" class="btn btn-secondary btn-sm" id="qb-prev-btn" onclick="changeQBPage(-1)">← Previous</button>
-              <span id="qb-page-indicator" style="font-weight: 600; font-size: 13px; padding: 0 8px;">Page 1 of 1</span>
-              <button type="button" class="btn btn-secondary btn-sm" id="qb-next-btn" onclick="changeQBPage(1)">Next →</button>
-              <select id="qb-page-size" class="form-select" style="width: 100px; padding: 4px 8px; font-size: 13px; margin-left: 8px;" onchange="changeQBPageSize(this.value)">
+              <button type="button" class="btn btn-secondary btn-sm" id="qb-prev-btn" onclick="changeQBPage(-1)">Previous</button>
+              <span id="qb-page-indicator" class="mono" style="font-weight: 600; font-size: 12.5px; padding: 0 8px;">Page 1 of 1</span>
+              <button type="button" class="btn btn-secondary btn-sm" id="qb-next-btn" onclick="changeQBPage(1)">Next</button>
+              <select id="qb-page-size" class="form-select" style="width: 112px; min-height: 32px; padding: 4px 8px; font-size: 12.5px; margin-left: 4px;" onchange="changeQBPageSize(this.value)">
                 <option value="10">10 / page</option>
                 <option value="20" selected>20 / page</option>
                 <option value="50">50 / page</option>
@@ -354,7 +499,6 @@
              SECTION 4: CREATE QUIZ (5-STEP WIZARD)
              ========================================== -->
         <section id="create-quiz-section" class="tab-section" style="display: none;">
-          <!-- Wizard Stepper Navigation -->
           <div class="wizard-stepper">
             <div class="wizard-step-item active" id="step-nav-1" onclick="jumpToWizardStep(1)">
               <div class="wizard-step-num">1</div>
@@ -382,9 +526,8 @@
             </div>
           </div>
 
-          <!-- Wizard Card Container -->
-          <div class="card" style="margin-bottom: 24px;">
-            <!-- STEP 1: BASIC QUIZ INFORMATION -->
+          <div class="card">
+            <!-- STEP 1 -->
             <div class="wizard-panel active" id="wizard-panel-1">
               <div class="card-header">
                 <div>
@@ -395,267 +538,271 @@
 
               <div class="form-group">
                 <label class="form-label">Quiz Title <span style="color:var(--danger)">*</span></label>
-                <input type="text" id="wiz-title" class="form-input" placeholder="e.g. Midterm Assessment: Java Annotations & Collections" required />
+                <input type="text" id="wiz-title" class="form-input" placeholder="e.g. Midterm Assessment: Concurrency & Collections" required />
               </div>
 
               <div class="form-group">
                 <label class="form-label">Description / Instructions</label>
-                <textarea id="wiz-description" class="form-textarea" rows="2" placeholder="e.g. Answer all questions within the allocated time limit. Calculators are permitted."></textarea>
+                <textarea id="wiz-description" class="form-textarea" rows="2" placeholder="e.g. Complete all questions before the timer expires."></textarea>
               </div>
 
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+              <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px;">
                 <div class="form-group">
                   <label class="form-label">Duration (Minutes) <span style="color:var(--danger)">*</span></label>
                   <input type="number" id="wiz-duration" class="form-input" value="15" min="1" max="180" required />
                 </div>
 
                 <div class="form-group">
-                  <label class="form-label">Total Number of Questions <span style="color:var(--danger)">*</span></label>
+                  <label class="form-label">Total Questions <span style="color:var(--danger)">*</span></label>
                   <input type="number" id="wiz-total-q" class="form-input" value="10" min="1" max="100" required />
                 </div>
               </div>
 
-              <div class="form-group" style="margin-top: 10px;">
-                <label style="display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer;">
-                  <input type="checkbox" id="wiz-is-published" checked style="width: 18px; height: 18px;" />
-                  <span>Publish quiz immediately (students can take it as soon as created)</span>
+              <div class="form-group">
+                <label style="display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13.5px; cursor: pointer;">
+                  <input type="checkbox" id="wiz-is-published" checked style="width: 16px; height: 16px;" />
+                  <span>Publish quiz immediately (students can join with the generated access code)</span>
                 </label>
               </div>
 
               <div class="wizard-footer">
                 <div></div>
                 <button type="button" class="btn btn-primary" onclick="goToWizardStep(2)">
-                  Next: Choose Question Source →
+                  Next: Choose Question Source
                 </button>
               </div>
             </div>
 
-            <!-- STEP 2: CHOOSE QUESTION SOURCE -->
+            <!-- STEP 2 -->
             <div class="wizard-panel" id="wizard-panel-2">
               <div class="card-header">
                 <div>
                   <div class="card-title">Step 2: Choose Question Source</div>
-                  <div class="card-subtitle">Select how questions will be chosen for this quiz. A quiz will NEVER silently substitute or link unintended questions.</div>
+                  <div class="card-subtitle">Select how questions are drawn from your approved bank. No silent substitution occurs.</div>
                 </div>
               </div>
 
-              <!-- 3 Strategy Cards -->
               <div class="strategy-cards-grid">
                 <div class="strategy-card selected" id="strat-card-manual" onclick="selectStrategy('manual')">
                   <div class="strategy-card-header">
-                    <div class="strategy-card-title">Option A: Manual Selection</div>
+                    <div class="strategy-card-title">Manual Selection</div>
                     <input type="radio" name="wiz-strategy" value="manual" checked />
                   </div>
                   <div class="strategy-card-desc">
-                    Hand-pick the exact questions from your approved question bank. You have 100% control over every question.
+                    Hand-pick the exact approved questions to include in this assessment.
                   </div>
                 </div>
 
                 <div class="strategy-card" id="strat-card-random" onclick="selectStrategy('random')">
                   <div class="strategy-card-header">
-                    <div class="strategy-card-title">Option B: Random from Pool</div>
+                    <div class="strategy-card-title">Random from Pool</div>
                     <input type="radio" name="wiz-strategy" value="random" />
                   </div>
                   <div class="strategy-card-desc">
-                    Define an eligible material pool and difficulty distribution. Questions are selected randomly from ONLY your chosen pool.
+                    Select eligible material sources and exact difficulty quotas; randomized per student.
                   </div>
                 </div>
 
                 <div class="strategy-card" id="strat-card-hybrid" onclick="selectStrategy('hybrid')">
                   <div class="strategy-card-header">
-                    <div class="strategy-card-title">Option C: Hybrid Selection</div>
+                    <div class="strategy-card-title">Hybrid Selection</div>
                     <input type="radio" name="wiz-strategy" value="hybrid" />
                   </div>
                   <div class="strategy-card-desc">
-                    Pin certain mandatory questions manually, then dynamically fill remaining spots randomly from your eligible pool.
+                    Lock mandatory questions manually and fill remaining slots randomly from your pool.
                   </div>
                 </div>
               </div>
 
-              <!-- Sub-panel: Manual Selection List (for Manual & Hybrid) -->
               <div id="strat-manual-view" style="margin-top: 16px;">
                 <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
-                  <div style="font-weight: 700; font-size: 14px;">Select Approved Questions to Include:</div>
-                  <div class="badge badge-approved" id="wiz-manual-counter" style="font-size: 13px; padding: 6px 12px;">
+                  <div>
+                    <div style="font-weight: 700; font-size: 14px;">Browse Subject Folders &amp; Select Questions</div>
+                    <div style="font-size: 12.5px; color: var(--text-muted);">Choose a folder or file on the left, then check specific approved questions on the right</div>
+                  </div>
+                  <div class="badge badge-approved" id="wiz-manual-counter">
                     Selected: 0 / 10 questions
                   </div>
                 </div>
 
-                <div style="display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap;">
-                  <input type="text" id="wiz-manual-search" class="form-input" style="flex: 2; min-width: 200px;" placeholder="Filter questions by keyword..." oninput="renderWizardManualQuestions()" />
-                  <select id="wiz-manual-diff" class="form-select" style="width: 140px;" onchange="renderWizardManualQuestions()">
-                    <option value="all">All Difficulties</option>
-                    <option value="Easy">Easy</option>
-                    <option value="Medium">Medium</option>
-                    <option value="Hard">Hard</option>
-                  </select>
-                  <select id="wiz-manual-mat" class="form-select" style="min-width: 160px;" onchange="renderWizardManualQuestions()">
-                    <option value="all">All Materials</option>
-                  </select>
-                </div>
+                <div class="builder-browser-grid">
+                  <!-- Left Pane: Subject Folders & Files Tree -->
+                  <div class="builder-tree-pane" id="wiz-folder-tree">
+                    <p style="color: var(--text-muted); font-size: 13px; padding: 8px;">Loading folders...</p>
+                  </div>
 
-                <div id="wiz-manual-questions-list" style="max-height: 380px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 12px; background: #fafafa;">
-                  <p style="color: var(--text-muted); padding: 16px; text-align: center;">Loading approved questions...</p>
+                  <!-- Right Pane: Questions from Selected Folder / File -->
+                  <div>
+                    <div style="display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; align-items: center;">
+                      <input type="text" id="wiz-manual-search" class="form-input" style="flex: 2; min-width: 170px;" placeholder="Filter questions..." oninput="renderWizardManualQuestions()" />
+                      <select id="wiz-manual-diff" class="form-select" style="width: 135px;" onchange="renderWizardManualQuestions()">
+                        <option value="all">All Levels</option>
+                        <option value="Easy">Easy</option>
+                        <option value="Medium">Medium</option>
+                        <option value="Hard">Hard</option>
+                      </select>
+                      <button type="button" class="btn btn-secondary btn-sm" onclick="selectAllShownWizardQuestions()">Select All Shown</button>
+                      <button type="button" class="btn btn-secondary btn-sm" onclick="clearShownWizardQuestions()">Clear Shown</button>
+                    </div>
+
+                    <div id="wiz-scope-label" style="font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 8px;">
+                      Scope: All Subjects &amp; Files
+                    </div>
+
+                    <div id="wiz-manual-questions-list" style="max-height: 390px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 12px; background: var(--bg-subtle);">
+                      <p style="color: var(--text-muted); padding: 16px; text-align: center;">Loading approved questions...</p>
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              <!-- Sub-panel: Random Pool Filter (for Random & Hybrid) -->
-              <div id="strat-pool-view" style="margin-top: 20px; display: none; padding: 18px; background: #f8fafc; border: 1px solid var(--border-color); border-radius: var(--radius-md);">
-                <div style="font-weight: 700; font-size: 14px; margin-bottom: 6px;">Select Eligible Material Scope:</div>
-                <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
-                  Choose which materials Gemini and the quiz engine may draw random questions from:
+              <div id="strat-pool-view" style="margin-top: 20px; display: none; padding: 18px; background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: var(--radius-md);">
+                <div style="font-weight: 700; font-size: 14px; margin-bottom: 4px;">Eligible Subject Folders &amp; Files Scope</div>
+                <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 12px;">
+                  Choose which subject folders or files the quiz engine may draw random questions from:
                 </p>
-                <div id="wiz-pool-materials-list" style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px;">
-                  <!-- Checkboxes populated dynamically -->
-                </div>
+                <div id="wiz-pool-materials-list" style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px;"></div>
 
-                <div style="font-weight: 700; font-size: 13px; margin-bottom: 8px;">Available Question Pool in Selected Scope:</div>
-                <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+                <div style="font-weight: 700; font-size: 13px; margin-bottom: 8px;">Available Approved Pool in Scope:</div>
+                <div style="display: flex; gap: 10px; flex-wrap: wrap;">
                   <span class="pool-badge easy" id="pool-count-easy">Easy: 0 available</span>
                   <span class="pool-badge medium" id="pool-count-medium">Medium: 0 available</span>
                   <span class="pool-badge hard" id="pool-count-hard">Hard: 0 available</span>
-                  <span class="pool-badge" style="background:#f1f5f9; color:var(--text-main); font-weight:700;" id="pool-count-total">Total Pool: 0</span>
+                  <span class="badge badge-pending" id="pool-count-total">Total Pool: 0</span>
                 </div>
               </div>
 
               <div class="wizard-footer">
-                <button type="button" class="btn btn-secondary" onclick="goToWizardStep(1)">← Back to Step 1</button>
-                <button type="button" class="btn btn-primary" onclick="goToWizardStep(3)">Next: Difficulty Quotas →</button>
+                <button type="button" class="btn btn-secondary" onclick="goToWizardStep(1)">Back</button>
+                <button type="button" class="btn btn-primary" onclick="goToWizardStep(3)">Next: Difficulty Quotas</button>
               </div>
             </div>
 
-            <!-- STEP 3: DIFFICULTY DISTRIBUTION -->
+            <!-- STEP 3 -->
             <div class="wizard-panel" id="wizard-panel-3">
               <div class="card-header">
                 <div>
                   <div class="card-title">Step 3: Difficulty Distribution</div>
-                  <div class="card-subtitle">Specify exact quantities for Easy, Medium, and Hard questions. The system strictly enforces quotas with zero silent substitution.</div>
+                  <div class="card-subtitle">Specify exact quotas for Easy, Medium, and Hard questions.</div>
                 </div>
               </div>
 
-              <div style="margin-bottom: 18px; padding: 14px 18px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: var(--radius-md); font-size: 13px; color: #1e40af;">
-                💡 <strong>Target Total:</strong> <span id="wiz-step3-target-total" style="font-weight: 700;">10</span> questions. Configure the exact breakdown below:
+              <div style="margin-bottom: 18px; padding: 12px 16px; background: var(--primary-light); border: 1px solid var(--primary-border); border-radius: var(--radius-sm); font-size: 13.5px; color: var(--text-main);">
+                Target total: <strong class="mono" id="wiz-step3-target-total">10</strong> questions. Configure the breakdown below.
               </div>
 
-              <div id="wiz-difficulty-inputs-container" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 20px;">
-                <div class="card" style="padding: 16px; margin-bottom: 0; border: 2px solid #a7f3d0; background: #f0fdf4;">
-                  <label class="form-label" style="color: #047857; font-weight: 700; font-size: 14px;">Easy Questions</label>
+              <div id="wiz-difficulty-inputs-container" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px;">
+                <div style="padding: 16px; border: 1px solid var(--success-border); background: var(--success-light); border-radius: var(--radius-md);">
+                  <label class="form-label" style="color: var(--success-text);">Easy Questions</label>
                   <input type="number" id="wiz-easy" class="form-input" value="4" min="0" oninput="handleDifficultyInputChanged()" />
-                  <div style="font-size: 12px; color: #047857; margin-top: 6px;" id="wiz-easy-pool-hint">Available: 0</div>
+                  <div style="font-size: 12px; color: var(--success-text); margin-top: 6px;" id="wiz-easy-pool-hint">Available: 0</div>
                 </div>
 
-                <div class="card" style="padding: 16px; margin-bottom: 0; border: 2px solid #fde68a; background: #fffbeb;">
-                  <label class="form-label" style="color: #b45309; font-weight: 700; font-size: 14px;">Medium Questions</label>
+                <div style="padding: 16px; border: 1px solid var(--warning-border); background: var(--warning-light); border-radius: var(--radius-md);">
+                  <label class="form-label" style="color: var(--warning-text);">Medium Questions</label>
                   <input type="number" id="wiz-medium" class="form-input" value="4" min="0" oninput="handleDifficultyInputChanged()" />
-                  <div style="font-size: 12px; color: #b45309; margin-top: 6px;" id="wiz-medium-pool-hint">Available: 0</div>
+                  <div style="font-size: 12px; color: var(--warning-text); margin-top: 6px;" id="wiz-medium-pool-hint">Available: 0</div>
                 </div>
 
-                <div class="card" style="padding: 16px; margin-bottom: 0; border: 2px solid #fecaca; background: #fef2f2;">
-                  <label class="form-label" style="color: #b91c1c; font-weight: 700; font-size: 14px;">Hard Questions</label>
+                <div style="padding: 16px; border: 1px solid var(--danger-border); background: var(--danger-light); border-radius: var(--radius-md);">
+                  <label class="form-label" style="color: var(--danger-text);">Hard Questions</label>
                   <input type="number" id="wiz-hard" class="form-input" value="2" min="0" oninput="handleDifficultyInputChanged()" />
-                  <div style="font-size: 12px; color: #b91c1c; margin-top: 6px;" id="wiz-hard-pool-hint">Available: 0</div>
+                  <div style="font-size: 12px; color: var(--danger-text); margin-top: 6px;" id="wiz-hard-pool-hint">Available: 0</div>
                 </div>
               </div>
 
-              <!-- Sum / Validation Bar -->
-              <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 18px; background: #f8fafc; border-radius: var(--radius-md); border: 1px solid var(--border-color); font-size: 14px; margin-bottom: 16px;">
+              <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: var(--bg-subtle); border-radius: var(--radius-sm); border: 1px solid var(--border-color); font-size: 13.5px; margin-bottom: 16px;">
                 <div>
-                  Sum of Difficulties: <strong id="wiz-diff-sum">10</strong> / Target: <strong id="wiz-diff-target">10</strong>
+                  Sum of Difficulties: <strong class="mono" id="wiz-diff-sum">10</strong> / Target: <strong class="mono" id="wiz-diff-target">10</strong>
                 </div>
                 <div id="wiz-diff-status-badge">
                   <span class="badge badge-approved">Counts Match Target</span>
                 </div>
               </div>
 
-              <!-- Shortage Warning Banner (Hidden unless error) -->
-              <div id="wiz-shortage-alert" style="display: none; padding: 14px 18px; background: #fef2f2; border: 1px solid #fca5a5; border-radius: var(--radius-md); color: #991b1b; font-size: 13px; margin-bottom: 16px;">
-                ⚠️ <strong>Insufficient Questions in Pool:</strong> <span id="wiz-shortage-text"></span>
+              <div id="wiz-shortage-alert" style="display: none; padding: 12px 16px; background: var(--danger-light); border: 1px solid var(--danger-border); border-radius: var(--radius-sm); color: var(--danger-text); font-size: 13px; margin-bottom: 16px;">
+                <strong>Insufficient Questions in Pool:</strong> <span id="wiz-shortage-text"></span>
               </div>
 
               <div class="wizard-footer">
-                <button type="button" class="btn btn-secondary" onclick="goToWizardStep(2)">← Back to Step 2</button>
-                <button type="button" class="btn btn-primary" id="wiz-btn-to-step4" onclick="goToWizardStep(4)">Next: Review Questions →</button>
+                <button type="button" class="btn btn-secondary" onclick="goToWizardStep(2)">Back</button>
+                <button type="button" class="btn btn-primary" id="wiz-btn-to-step4" onclick="goToWizardStep(4)">Next: Review Questions</button>
               </div>
             </div>
 
-            <!-- STEP 4: QUESTION REVIEW & RE-RANDOMIZE -->
+            <!-- STEP 4 -->
             <div class="wizard-panel" id="wizard-panel-4">
-              <div class="card-header" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+              <div class="card-header">
                 <div>
                   <div class="card-title">Step 4: Question Review & Verification</div>
-                  <div class="card-subtitle">Preview the resolved question set. Verify question details and options before saving.</div>
+                  <div class="card-subtitle">Preview the resolved question set before saving.</div>
                 </div>
-                <button type="button" class="btn btn-secondary" id="wiz-btn-rerandomize" onclick="rerandomizeQuizPreview()">
-                  🎲 Re-randomize Selection
+                <button type="button" class="btn btn-secondary btn-sm" id="wiz-btn-rerandomize" onclick="rerandomizeQuizPreview()">
+                  Re-randomize Selection
                 </button>
               </div>
 
-              <div id="wiz-preview-summary-bar" class="review-stats-bar" style="margin-bottom: 16px;">
+              <div id="wiz-preview-summary-bar" class="review-stats-bar">
                 Loading preview...
               </div>
 
-              <div id="wiz-preview-list" style="display: flex; flex-direction: column; gap: 12px; max-height: 500px; overflow-y: auto; padding: 4px;">
-                <div style="text-align: center; padding: 40px;"><span class="spinner"></span> Loading questions preview from server...</div>
+              <div id="wiz-preview-list" style="display: flex; flex-direction: column; gap: 10px; max-height: 460px; overflow-y: auto;">
+                <div style="text-align: center; padding: 36px;"><span class="spinner"></span> Loading preview...</div>
               </div>
 
               <div class="wizard-footer">
-                <button type="button" class="btn btn-secondary" onclick="goToWizardStep(3)">← Back to Step 3</button>
-                <button type="button" class="btn btn-primary" onclick="goToWizardStep(5)">Next: Final Confirmation →</button>
+                <button type="button" class="btn btn-secondary" onclick="goToWizardStep(3)">Back</button>
+                <button type="button" class="btn btn-primary" onclick="goToWizardStep(5)">Next: Confirmation</button>
               </div>
             </div>
 
-            <!-- STEP 5: FINAL CONFIRMATION & CREATE -->
+            <!-- STEP 5 -->
             <div class="wizard-panel" id="wizard-panel-5">
               <div class="card-header">
                 <div>
-                  <div class="card-title">Step 5: Final Confirmation & Quiz Creation</div>
-                  <div class="card-subtitle">Review configuration summary and create the quiz in the database.</div>
+                  <div class="card-title">Step 5: Final Confirmation & Creation</div>
+                  <div class="card-subtitle">Review summary and create the assessment.</div>
                 </div>
               </div>
 
-              <div id="wiz-confirmation-details" style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 20px; margin-bottom: 20px;">
-                <!-- Populated dynamically -->
-              </div>
+              <div id="wiz-confirmation-details" style="background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 20px; margin-bottom: 18px;"></div>
 
-              <div style="padding: 14px 18px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: var(--radius-md); color: #1e40af; font-size: 13px; margin-bottom: 24px;">
-                🔒 <strong>Academic Integrity Guarantee:</strong>
-                <ul style="margin: 8px 0 0 18px; line-height: 1.6;">
-                  <li>Questions are stored securely and drawn strictly from your validated pool.</li>
-                  <li>Each student attempt shuffles question sequence and options dynamically to combat cheating.</li>
-                  <li>Answer keys are sanitized on student delivery and evaluated strictly on the backend.</li>
+              <div style="padding: 14px 18px; background: var(--primary-light); border: 1px solid var(--primary-border); border-radius: var(--radius-sm); color: var(--text-main); font-size: 13px; margin-bottom: 20px;">
+                <strong>Assessment Integrity Safeguards:</strong>
+                <ul style="margin: 6px 0 0 18px; line-height: 1.6; color: var(--text-secondary);">
+                  <li>Questions are drawn strictly from your validated pool with no silent substitution.</li>
+                  <li>Each student attempt randomizes question order and option order.</li>
+                  <li>Answer keys remain on the server until submission is evaluated.</li>
                 </ul>
               </div>
 
-              <div id="wiz-create-error" style="display: none; padding: 14px; background: #fef2f2; border: 1px solid #fca5a5; border-radius: var(--radius-md); color: #991b1b; margin-bottom: 16px; font-size: 14px;"></div>
+              <div id="wiz-create-error" style="display: none; padding: 14px; background: var(--danger-light); border: 1px solid var(--danger-border); border-radius: var(--radius-sm); color: var(--danger-text); margin-bottom: 16px; font-size: 13.5px;"></div>
 
               <div class="wizard-footer" id="wiz-submit-footer">
-                <button type="button" class="btn btn-secondary" onclick="goToWizardStep(4)">← Back to Review</button>
-                <button type="button" class="btn btn-primary" id="wiz-submit-btn" style="padding: 12px 28px; font-size: 15px;" onclick="submitCreateQuizWizard()">
-                  🚀 Confirm & Create Quiz
+                <button type="button" class="btn btn-secondary" onclick="goToWizardStep(4)">Back to Review</button>
+                <button type="button" class="btn btn-primary" id="wiz-submit-btn" onclick="submitCreateQuizWizard()">
+                  Confirm & Create Quiz
                 </button>
               </div>
 
-              <!-- Success State -->
-              <div id="wiz-success-container" style="display: none; text-align: center; padding: 30px;">
-                <div style="font-size: 48px; margin-bottom: 12px;">🎉</div>
-                <h3 style="font-size: 20px; font-weight: 700; color: #065f46; margin-bottom: 8px;">Quiz Created Successfully!</h3>
-                <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 20px;" id="wiz-success-message">
-                  The quiz has been configured and saved.
-                </p>
-                <div style="display: flex; gap: 12px; justify-content: center;">
+              <div id="wiz-success-container" style="display: none; text-align: center; padding: 28px;">
+                <h3 style="font-size: 20px; font-weight: 700; color: var(--success-text); margin-bottom: 8px;">Quiz Created Successfully</h3>
+                <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 14px;" id="wiz-success-message"></p>
+                <div style="margin-bottom: 20px;" id="wiz-success-code-box"></div>
+                <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
                   <button type="button" class="btn btn-secondary" onclick="resetQuizWizard()">+ Create Another Quiz</button>
-                  <button type="button" class="btn btn-primary" onclick="scrollToExistingQuizzes()">View in Quizzes List ↓</button>
+                  <button type="button" class="btn btn-primary" onclick="scrollToExistingQuizzes()">View Quizzes List</button>
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- Existing Quizzes List Card -->
+          <!-- Existing Quizzes List -->
           <div class="card" id="existing-quizzes-card">
             <div class="card-header">
               <div>
-                <div class="card-title">Existing Quizzes</div>
-                <div class="card-subtitle">Manage publish status, inspect questions, and examine student performance</div>
+                <div class="card-title">Existing Quizzes & Access Codes</div>
+                <div class="card-subtitle">Share 6-character join codes, export printable exam sheets, or review analytics</div>
               </div>
             </div>
             <div id="teacher-quizzes-list">
@@ -665,18 +812,65 @@
         </section>
 
         <!-- ==========================================
-             SECTION 5: ANALYTICS & STUDENT RESULTS
+             SECTION 5: ANALYTICS & GRADEBOOK EXPORT
              ========================================== -->
         <section id="analytics-section" class="tab-section" style="display: none;">
           <div class="card">
             <div class="card-header">
               <div>
-                <div class="card-title">Quiz Performance Analytics</div>
-                <div class="card-subtitle">Comprehensive breakdown of student attempts and difficulty accuracy</div>
+                <div class="card-title">Gradebook Export & Quiz Filter</div>
+                <div class="card-subtitle">Download student submission scores as a CSV spreadsheet or inspect item-level accuracy</div>
+              </div>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                <select id="analytics-quiz-select" class="form-select" style="min-width: 220px;">
+                  <option value="">Select a quiz...</option>
+                </select>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="inspectSelectedQuizAnalytics()">Inspect Questions</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="exportSelectedQuizCsv()">Export CSV</button>
               </div>
             </div>
-            <div id="analytics-summary-view">
-              <p style="color:var(--text-muted); padding: 16px;">Select a quiz from the Quizzes tab or view recent submissions on the main Dashboard.</p>
+
+            <div class="analytics-grid-2" style="margin-bottom: 0;">
+              <div>
+                <h4 style="font-size: 14px; font-weight: 700; margin-bottom: 14px; color: var(--text-main);">Score Distribution (Completed Attempts)</h4>
+                <div id="analytics-score-buckets">
+                  <p style="color: var(--text-muted); font-size: 13px;">Loading score distribution...</p>
+                </div>
+              </div>
+
+              <div>
+                <h4 style="font-size: 14px; font-weight: 700; margin-bottom: 14px; color: var(--text-main);">Approved Question Bank Mix</h4>
+                <div id="analytics-difficulty-mix">
+                  <p style="color: var(--text-muted); font-size: 13px;">Loading difficulty breakdown...</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Quiz-by-Quiz Performance</div>
+                <div class="card-subtitle">Average score, pass rate, and submission counts across your quizzes</div>
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Quiz Title</th>
+                    <th>Completed</th>
+                    <th>Average Score</th>
+                    <th>Pass Rate (&ge;50%)</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="analytics-quiz-perf-tbody">
+                  <tr>
+                    <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 24px;">Loading quiz metrics...</td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
           </div>
         </section>
@@ -687,10 +881,10 @@
 
   <!-- EDIT QUESTION MODAL -->
   <div class="modal-overlay" id="edit-question-modal">
-    <div class="modal" style="max-width: 680px;">
+    <div class="modal" style="max-width: 660px;">
       <div class="modal-header">
         <h3 style="font-size: 16px; font-weight: 700;">Edit Question</h3>
-        <button class="btn btn-secondary btn-sm" onclick="closeModal('edit-question-modal')">✕</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('edit-question-modal')">Close</button>
       </div>
       <form id="edit-question-form">
         <div class="modal-body">
@@ -699,7 +893,7 @@
             <textarea id="edit-q-text" class="form-textarea" rows="3" required></textarea>
           </div>
 
-          <label class="form-label">Four Answer Options (Select which option is correct)</label>
+          <label class="form-label">Four Answer Options (Select the correct answer)</label>
           <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px;">
             <div style="display: flex; align-items: center; gap: 10px;">
               <input type="radio" name="edit-correct-opt" value="0" id="radio-opt-0" required />
@@ -728,8 +922,8 @@
             </select>
           </div>
 
-          <div class="form-group">
-            <label class="form-label">Educational Explanation</label>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label">Explanation</label>
             <textarea id="edit-explanation" class="form-textarea" rows="3" required></textarea>
           </div>
         </div>
@@ -741,18 +935,165 @@
     </div>
   </div>
 
+  <!-- CREATE MANUAL QUESTION MODAL -->
+  <div class="modal-overlay" id="create-question-modal">
+    <div class="modal" style="max-width: 660px;">
+      <div class="modal-header">
+        <h3 style="font-size: 16px; font-weight: 700;">Create Question</h3>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('create-question-modal')">Close</button>
+      </div>
+      <form id="create-question-form">
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label">Question Text <span style="color: var(--danger);">*</span></label>
+            <textarea id="create-q-text" class="form-textarea" rows="3" placeholder="Enter your question..." required></textarea>
+          </div>
+
+          <label class="form-label">Four Answer Options (Select the correct answer)</label>
+          <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <input type="radio" name="create-correct-opt" value="0" checked required />
+              <input type="text" id="create-opt-0" class="form-input" placeholder="Option A" required />
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <input type="radio" name="create-correct-opt" value="1" required />
+              <input type="text" id="create-opt-1" class="form-input" placeholder="Option B" required />
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <input type="radio" name="create-correct-opt" value="2" required />
+              <input type="text" id="create-opt-2" class="form-input" placeholder="Option C" required />
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <input type="radio" name="create-correct-opt" value="3" required />
+              <input type="text" id="create-opt-3" class="form-input" placeholder="Option D" required />
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px;">
+            <div class="form-group">
+              <label class="form-label">Difficulty Tier</label>
+              <select id="create-difficulty" class="form-select">
+                <option value="Easy">Easy</option>
+                <option value="Medium" selected>Medium</option>
+                <option value="Hard">Hard</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Initial Status</label>
+              <select id="create-status" class="form-select">
+                <option value="approved" selected>Approved (Ready for Quizzes)</option>
+                <option value="pending">Pending Review</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label">Explanation</label>
+            <textarea id="create-explanation" class="form-textarea" rows="2" placeholder="Explain why the correct answer is right..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('create-question-modal')">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="create-q-submit-btn">Save Question</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- DUPLICATE DETECTOR MODAL -->
+  <div class="modal-overlay" id="duplicates-modal">
+    <div class="modal" style="max-width: 720px;">
+      <div class="modal-header">
+        <h3 style="font-size: 16px; font-weight: 700;">Duplicate Question Scanner</h3>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('duplicates-modal')">Close</button>
+      </div>
+      <div class="modal-body" id="duplicates-modal-body">
+        Scanning Question Bank...
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('duplicates-modal')">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI GENERATE COUNT MODAL -->
+  <div class="modal-overlay" id="ai-generate-modal">
+    <div class="modal" style="max-width: 440px;">
+      <div class="modal-header">
+        <h3 style="font-size: 16px; font-weight: 700;">Generate Additional MCQs</h3>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('ai-generate-modal')">Close</button>
+      </div>
+      <form id="ai-generate-modal-form">
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label">Source Material</label>
+            <select id="ai-gen-material-select" class="form-select" required></select>
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label">Number of Questions (1 - 20)</label>
+            <input type="number" id="ai-gen-count" class="form-input" value="5" min="1" max="20" required />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('ai-generate-modal')">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="ai-gen-submit-btn">Generate MCQs</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- PRINTABLE EXAM SHEET MODAL -->
+  <div class="modal-overlay" id="print-exam-modal">
+    <div class="modal" style="max-width: 820px;">
+      <div class="modal-header">
+        <h3 style="font-size: 16px; font-weight: 700;">Printable Exam Sheet & Answer Key</h3>
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <label style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; cursor: pointer;">
+            <input type="checkbox" id="print-include-key" onchange="renderPrintableExam()" />
+            <span>Include Answer Key</span>
+          </label>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('print-exam-modal')">Close</button>
+        </div>
+      </div>
+      <div class="modal-body" id="print-exam-body">
+        Loading printable exam...
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('print-exam-modal')">Close</button>
+        <button type="button" class="btn btn-primary" onclick="window.print()">Print / Save as PDF</button>
+      </div>
+    </div>
+  </div>
+
   <!-- QUIZ ANALYTICS DEEP-DIVE MODAL -->
   <div class="modal-overlay" id="quiz-analytics-modal">
     <div class="modal" style="max-width: 760px;">
       <div class="modal-header">
         <h3 style="font-size: 16px; font-weight: 700;">Quiz Analytics Breakdown</h3>
-        <button class="btn btn-secondary btn-sm" onclick="closeModal('quiz-analytics-modal')">✕</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('quiz-analytics-modal')">Close</button>
       </div>
       <div class="modal-body" id="quiz-analytics-modal-body">
         Loading...
       </div>
-      <div class="modal-footer">
+      <div class="modal-footer" id="quiz-analytics-modal-footer">
         <button type="button" class="btn btn-secondary" onclick="closeModal('quiz-analytics-modal')">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONFIRM ACTION MODAL -->
+  <div class="modal-overlay" id="confirm-modal">
+    <div class="modal" style="max-width: 420px;">
+      <div class="modal-header">
+        <h3 style="font-size: 16px; font-weight: 700;" id="confirm-modal-title">Confirm Action</h3>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('confirm-modal')">Close</button>
+      </div>
+      <div class="modal-body">
+        <p id="confirm-modal-message" style="font-size: 14px; color: var(--text-secondary);"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('confirm-modal')">Cancel</button>
+        <button type="button" class="btn btn-danger" id="confirm-modal-ok">Confirm</button>
       </div>
     </div>
   </div>

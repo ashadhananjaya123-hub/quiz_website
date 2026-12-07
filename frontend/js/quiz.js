@@ -1,12 +1,15 @@
-// Student Quiz Taking Engine
+// Student Quiz Taking Engine - Distraction-Free Runner with Flagging, Shortcuts & Focus Monitor
 
 let attemptId = null;
 let quizMeta = null;
 let questions = [];
 let currentIndex = 0;
 let userAnswers = {}; // { [questionId]: selectedOptionString }
+let flaggedIds = new Set();
 let timerInterval = null;
 let remainingSeconds = 0;
+let tabSwitches = 0;
+let isSubmitted = false;
 
 document.addEventListener("DOMContentLoaded", () => {
   if (!Auth.protectPage("student")) return;
@@ -16,7 +19,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   if (!quizId) {
     showToast("Invalid quiz reference.", "error");
-    setTimeout(() => (window.location.href = "student-dashboard.html"), 1500);
+    setTimeout(() => (window.location.href = "student-dashboard.html"), 1400);
     return;
   }
 
@@ -26,7 +29,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 async function initQuizSession(quizId) {
   const container = document.getElementById("quiz-app-mount");
-  container.innerHTML = `<div style="text-align:center; padding: 60px;"><span class="spinner"></span> Preparing your randomized quiz...</div>`;
+  container.innerHTML = `<div style="text-align:center; padding: 80px 20px;"><span class="spinner" style="width:32px; height:32px;"></span><p style="margin-top:14px; color:var(--text-muted);">Preparing your randomized assessment...</p></div>`;
 
   try {
     const res = await fetch(`${API_BASE}/api/quizzes/start`, {
@@ -38,9 +41,9 @@ async function initQuizSession(quizId) {
 
     if (!data.success) {
       container.innerHTML = `
-        <div style="background:white; border:1px solid var(--border-color); border-radius:var(--radius-md); padding:32px; text-align:center; max-width:500px; margin:40px auto;">
-          <h3 style="color:var(--danger); margin-bottom:12px;">Quiz Unavailable</h3>
-          <p style="color:var(--text-muted);">${data.message || "Could not start quiz session."}</p>
+        <div class="card" style="text-align:center; max-width:500px; margin:60px auto; padding:32px;">
+          <h3 style="color:var(--danger); margin-bottom:10px;">Quiz Unavailable</h3>
+          <p style="color:var(--text-muted); font-size:14px;">${escapeHtml(data.message || "Could not start quiz session.")}</p>
           <a href="student-dashboard.html" class="btn btn-primary" style="margin-top:20px;">Return to Dashboard</a>
         </div>
       `;
@@ -49,95 +52,142 @@ async function initQuizSession(quizId) {
 
     attemptId = data.attemptId;
     quizMeta = data.quiz;
-    questions = data.questions;
+    questions = data.questions || [];
     remainingSeconds = data.quiz.remainingSeconds;
 
-    // Load any saved temporary answers from localStorage if resumed
-    const savedKey = `quiz_answers_${attemptId}`;
     try {
-      const stored = localStorage.getItem(savedKey);
-      if (stored) userAnswers = JSON.parse(stored);
-    } catch (e) {}
+      const storedAns = localStorage.getItem(`quiz_answers_${attemptId}`);
+      if (storedAns) userAnswers = JSON.parse(storedAns);
+      const storedFlags = localStorage.getItem(`quiz_flags_${attemptId}`);
+      if (storedFlags) flaggedIds = new Set(JSON.parse(storedFlags));
+    } catch {}
 
     renderQuizUI();
     startTimer();
 
     if (data.isResumed) {
-      showToast("Resumed your active attempt. Your randomized question set has been preserved.", "info");
+      showToast("Resumed your active attempt.", "info");
     }
   } catch (err) {
-    container.innerHTML = `<p style="color:var(--danger); text-align:center; padding:40px;">Connection error: ${err.message}</p>`;
+    container.innerHTML = `<p style="color:var(--danger); text-align:center; padding:40px;">Connection error: ${escapeHtml(err.message)}</p>`;
   }
 }
 
 function renderQuizUI() {
   const container = document.getElementById("quiz-app-mount");
+  if (!questions.length) {
+    container.innerHTML = `<div class="card" style="max-width:480px; margin:60px auto; text-align:center;"><p>No questions loaded.</p></div>`;
+    return;
+  }
+
+  const q = questions[currentIndex];
+  const isFlagged = flaggedIds.has(q.id);
+  const answeredCount = Object.keys(userAnswers).length;
+  const progressPct = questions.length > 0 ? Math.round((answeredCount / questions.length) * 100) : 0;
 
   container.innerHTML = `
+    <header class="quiz-shell-nav">
+      <div style="min-width: 0;">
+        <div style="font-size:15.5px; font-weight:700; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+          ${escapeHtml(quizMeta.title)}
+        </div>
+        <div class="meta-line" style="font-size:12px;">
+          <span>Question <strong class="mono" id="current-q-index-display">${currentIndex + 1}</strong> of <strong class="mono">${questions.length}</strong></span>
+          <span class="meta-sep">·</span>
+          <span><strong class="mono" id="answered-progress-label">${answeredCount}</strong> answered</span>
+        </div>
+      </div>
+
+      <div style="display:flex; align-items:center; gap:10px; flex-shrink:0;">
+        <span id="focus-warning-chip" class="badge badge-medium" style="display:${tabSwitches > 0 ? "inline-flex" : "none"};">
+          Focus switches: ${tabSwitches}
+        </span>
+        <div class="timer-badge" id="timer-display">
+          ${Icons.clock}
+          <span id="timer-text">--:--</span>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" data-theme-toggle onclick="Theme.toggle()" style="padding:6px 10px;"></button>
+      </div>
+    </header>
+
+    <div class="quiz-progress-track">
+      <div class="quiz-progress-fill" id="quiz-progress-fill" style="width:${progressPct}%;"></div>
+    </div>
+
     <div class="quiz-runner-container">
-      <!-- Header with Title & Timer -->
-      <div class="quiz-header-bar">
-        <div>
-          <h2 style="font-size:18px; font-weight:700;">${quizMeta.title}</h2>
-          <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">
-            Question <span id="current-q-index-display">1</span> of ${questions.length}
+      <div>
+        <div class="quiz-question-box">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:16px; flex-wrap:wrap;">
+            <span id="current-diff-badge" class="badge ${getDifficultyBadgeClass(q.difficulty)}">
+              ${escapeHtml(q.difficulty)}
+            </span>
+            <button type="button" id="flag-btn" class="btn btn-sm ${isFlagged ? "btn-primary" : "btn-secondary"}" onclick="toggleFlagCurrent()">
+              ${Icons.flag}
+              <span>${isFlagged ? "Flagged for Review" : "Flag for Review"}</span>
+            </button>
+          </div>
+
+          <div class="quiz-question-prompt" id="question-prompt-text">
+            ${escapeHtml(q.question_text)}
+          </div>
+
+          <div class="quiz-options-list" id="options-mount">
+            ${renderOptionsHtml(q)}
           </div>
         </div>
-        <div class="timer-badge" id="timer-display">
-          ⏱️ <span id="timer-text">--:--</span>
-        </div>
-      </div>
 
-      <!-- Question Navigation Palette -->
-      <div class="question-nav-palette" id="nav-palette">
-        ${questions
-          .map(
-            (q, idx) => `
-          <button class="nav-dot ${userAnswers[q.id] ? "answered" : ""} ${idx === 0 ? "current" : ""}" 
-                  id="dot-${idx}" 
-                  onclick="jumpToQuestion(${idx})">
-            ${idx + 1}
+        <div class="quiz-footer-nav">
+          <button type="button" class="btn btn-secondary" id="prev-btn" onclick="prevQuestion()" ${currentIndex === 0 ? "disabled" : ""}>
+            ${Icons.arrowLeft} Previous
           </button>
-        `
-          )
-          .join("")}
-      </div>
 
-      <!-- Question Box -->
-      <div class="quiz-question-box">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-          <span class="badge ${getDifficultyBadgeClass(questions[currentIndex].difficulty)}">
-            ${questions[currentIndex].difficulty}
-          </span>
-        </div>
+          <div style="font-size:12px; color:var(--text-muted);">
+            Keys: <span class="mono">1-4</span> select · <span class="mono">←/→</span> move · <span class="mono">F</span> flag
+          </div>
 
-        <div class="quiz-question-prompt" id="question-prompt-text">
-          ${questions[currentIndex].question_text}
-        </div>
-
-        <div class="quiz-options-list" id="options-mount">
-          ${renderOptionsHtml(questions[currentIndex])}
+          <div style="display:flex; gap:10px;">
+            <button type="button" class="btn btn-primary" id="next-btn" onclick="nextQuestion()" ${currentIndex === questions.length - 1 ? "disabled" : ""}>
+              Next ${Icons.arrowRight}
+            </button>
+          </div>
         </div>
       </div>
 
-      <!-- Navigation Footer -->
-      <div class="quiz-footer-nav">
-        <button class="btn btn-secondary" id="prev-btn" onclick="prevQuestion()" disabled>
-          ◀ Previous
+      <aside class="question-nav-sidebar">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <span style="font-size:13px; font-weight:700; color:var(--text-main);">Question Navigator</span>
+          <span class="mono" style="font-size:12px; color:var(--text-muted);" id="sidebar-flagged-count">${flaggedIds.size} flagged</span>
+        </div>
+
+        <div class="question-nav-palette" id="nav-palette">
+          ${questions
+            .map(
+              (item, idx) => `
+            <button type="button"
+                    class="nav-dot ${userAnswers[item.id] ? "answered" : ""} ${flaggedIds.has(item.id) ? "flagged" : ""} ${idx === currentIndex ? "current" : ""}"
+                    id="dot-${idx}"
+                    onclick="jumpToQuestion(${idx})">
+              ${idx + 1}
+            </button>
+          `
+            )
+            .join("")}
+        </div>
+
+        <div class="meta-line" style="font-size:11.5px; margin-bottom:14px;">
+          <span>Blue: Answered</span>
+          <span class="meta-sep">·</span>
+          <span>Amber dot: Flagged</span>
+        </div>
+
+        <button type="button" class="btn btn-success" style="width:100%;" onclick="openSubmitModal()">
+          Submit Assessment
         </button>
-
-        <div style="display:flex; gap:10px;">
-          <button class="btn btn-success" onclick="openSubmitModal()">
-            Submit Quiz
-          </button>
-          <button class="btn btn-primary" id="next-btn" onclick="nextQuestion()">
-            Next ▶
-          </button>
-        </div>
-      </div>
+      </aside>
     </div>
   `;
 
+  Theme.syncToggleButtons(document.documentElement.classList.contains("dark"));
   updateTimerDisplay();
   updateNavState();
 }
@@ -145,50 +195,94 @@ function renderQuizUI() {
 function renderOptionsHtml(q) {
   const selectedChoice = userAnswers[q.id];
 
-  return q.options
+  return (q.options || [])
     .map((opt, idx) => {
       const isSelected = selectedChoice === opt;
       const letter = String.fromCharCode(65 + idx);
 
       return `
-      <div class="quiz-option-choice ${isSelected ? "selected" : ""}" 
-           onclick="selectOption('${q.id}', '${escapeQuotes(opt)}')">
-        <div class="choice-letter">${letter}</div>
-        <div style="flex:1;">${opt}</div>
-      </div>
+      <button type="button"
+              class="quiz-option-choice ${isSelected ? "selected" : ""}"
+              style="text-align:left; font-family:inherit; width:100%;"
+              onclick="selectOptionIndex(${currentIndex}, ${idx})">
+        <span class="choice-letter">${letter}</span>
+        <span style="flex:1;">${escapeHtml(opt)}</span>
+      </button>
     `;
     })
     .join("");
 }
 
-function selectOption(qId, optionText) {
-  userAnswers[qId] = optionText;
+function selectOptionIndex(qIdx, optIdx) {
+  const q = questions[qIdx];
+  if (!q || !q.options || q.options[optIdx] === undefined) return;
+  userAnswers[q.id] = q.options[optIdx];
 
-  // Persist locally in case of disconnect/reload
   try {
     localStorage.setItem(`quiz_answers_${attemptId}`, JSON.stringify(userAnswers));
-  } catch (e) {}
+  } catch {}
 
-  // Update option styles
   const optionsMount = document.getElementById("options-mount");
-  if (optionsMount) {
-    optionsMount.innerHTML = renderOptionsHtml(questions[currentIndex]);
+  if (optionsMount) optionsMount.innerHTML = renderOptionsHtml(q);
+
+  const dot = document.getElementById(`dot-${qIdx}`);
+  if (dot) dot.classList.add("answered");
+
+  const answeredCount = Object.keys(userAnswers).length;
+  const pct = questions.length > 0 ? Math.round((answeredCount / questions.length) * 100) : 0;
+  const fillEl = document.getElementById("quiz-progress-fill");
+  const labelEl = document.getElementById("answered-progress-label");
+  if (fillEl) fillEl.style.width = `${pct}%`;
+  if (labelEl) labelEl.textContent = answeredCount;
+}
+
+function toggleFlagCurrent() {
+  const q = questions[currentIndex];
+  if (!q) return;
+
+  if (flaggedIds.has(q.id)) flaggedIds.delete(q.id);
+  else flaggedIds.add(q.id);
+
+  try {
+    localStorage.setItem(`quiz_flags_${attemptId}`, JSON.stringify(Array.from(flaggedIds)));
+  } catch {}
+
+  const dot = document.getElementById(`dot-${currentIndex}`);
+  if (dot) dot.classList.toggle("flagged", flaggedIds.has(q.id));
+
+  const flagBtn = document.getElementById("flag-btn");
+  if (flagBtn) {
+    const active = flaggedIds.has(q.id);
+    flagBtn.className = `btn btn-sm ${active ? "btn-primary" : "btn-secondary"}`;
+    flagBtn.innerHTML = `${Icons.flag}<span>${active ? "Flagged for Review" : "Flag for Review"}</span>`;
   }
 
-  // Update palette dot
-  const dot = document.getElementById(`dot-${currentIndex}`);
-  if (dot) dot.classList.add("answered");
+  const flaggedEl = document.getElementById("sidebar-flagged-count");
+  if (flaggedEl) flaggedEl.textContent = `${flaggedIds.size} flagged`;
 }
 
 function jumpToQuestion(index) {
   if (index < 0 || index >= questions.length) return;
   currentIndex = index;
 
-  // Update question prompt and options
   const q = questions[currentIndex];
+  const isFlagged = flaggedIds.has(q.id);
+
   document.getElementById("current-q-index-display").textContent = currentIndex + 1;
   document.getElementById("question-prompt-text").textContent = q.question_text;
   document.getElementById("options-mount").innerHTML = renderOptionsHtml(q);
+
+  const diffBadge = document.getElementById("current-diff-badge");
+  if (diffBadge) {
+    diffBadge.className = `badge ${getDifficultyBadgeClass(q.difficulty)}`;
+    diffBadge.textContent = q.difficulty;
+  }
+
+  const flagBtn = document.getElementById("flag-btn");
+  if (flagBtn) {
+    flagBtn.className = `btn btn-sm ${isFlagged ? "btn-primary" : "btn-secondary"}`;
+    flagBtn.innerHTML = `${Icons.flag}<span>${isFlagged ? "Flagged for Review" : "Flag for Review"}</span>`;
+  }
 
   updateNavState();
 }
@@ -204,11 +298,9 @@ function nextQuestion() {
 function updateNavState() {
   const prevBtn = document.getElementById("prev-btn");
   const nextBtn = document.getElementById("next-btn");
-
   if (prevBtn) prevBtn.disabled = currentIndex === 0;
   if (nextBtn) nextBtn.disabled = currentIndex === questions.length - 1;
 
-  // Highlight active dot
   document.querySelectorAll(".nav-dot").forEach((d, idx) => {
     d.classList.toggle("current", idx === currentIndex);
   });
@@ -216,14 +308,13 @@ function updateNavState() {
 
 function startTimer() {
   if (timerInterval) clearInterval(timerInterval);
-
   timerInterval = setInterval(() => {
     remainingSeconds -= 1;
     updateTimerDisplay();
 
     if (remainingSeconds <= 0) {
       clearInterval(timerInterval);
-      showToast("Time has expired! Submitting your quiz automatically...", "warning");
+      showToast("Time expired. Submitting your answers...", "warning");
       submitQuizFinal();
     }
   }, 1000);
@@ -243,9 +334,43 @@ function updateTimerDisplay() {
   }
 }
 
-// Confirmation Modal & Submission
 function setupQuizControls() {
-  // Global submit modal listeners can be hooked here
+  // Keyboard navigation & option selection
+  document.addEventListener("keydown", (e) => {
+    if (isSubmitted || !questions.length) return;
+    if (document.querySelector(".modal-overlay.active")) return;
+    const tag = (e.target?.tagName || "").toLowerCase();
+    if (tag === "input" || tag === "textarea") return;
+
+    const key = e.key.toLowerCase();
+    if (key === "arrowright") {
+      e.preventDefault();
+      nextQuestion();
+    } else if (key === "arrowleft") {
+      e.preventDefault();
+      prevQuestion();
+    } else if (key === "f") {
+      e.preventDefault();
+      toggleFlagCurrent();
+    } else if (["1", "2", "3", "4"].includes(key)) {
+      selectOptionIndex(currentIndex, parseInt(key, 10) - 1);
+    } else if (["a", "b", "c", "d"].includes(key)) {
+      selectOptionIndex(currentIndex, key.charCodeAt(0) - 97);
+    }
+  });
+
+  // Tab focus monitor during active exam
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && !isSubmitted && attemptId) {
+      tabSwitches += 1;
+      const chip = document.getElementById("focus-warning-chip");
+      if (chip) {
+        chip.style.display = "inline-flex";
+        chip.textContent = `Focus switches: ${tabSwitches}`;
+      }
+      showToast("Focus switched away from assessment window.", "warning");
+    }
+  });
 }
 
 function openSubmitModal() {
@@ -254,20 +379,23 @@ function openSubmitModal() {
 
   document.getElementById("modal-answered-count").textContent = answeredCount;
   document.getElementById("modal-unanswered-count").textContent = unansweredCount;
+  const flaggedEl = document.getElementById("modal-flagged-count");
+  if (flaggedEl) flaggedEl.textContent = flaggedIds.size;
 
   openModal("submit-confirm-modal");
 }
 
 async function submitQuizFinal() {
+  isSubmitted = true;
   closeModal("submit-confirm-modal");
   clearInterval(timerInterval);
 
   const container = document.getElementById("quiz-app-mount");
   container.innerHTML = `
-    <div style="text-align:center; padding: 80px;">
-      <span class="spinner" style="width:40px; height:40px;"></span>
-      <h3 style="margin-top:16px;">Evaluating your answers...</h3>
-      <p style="color:var(--text-muted); font-size:14px; margin-top:6px;">Comparing responses against verified question key.</p>
+    <div style="text-align:center; padding: 80px 20px;">
+      <span class="spinner" style="width:36px; height:36px;"></span>
+      <h3 style="margin-top:16px; font-weight:700;">Evaluating Your Answers...</h3>
+      <p style="color:var(--text-muted); font-size:14px; margin-top:6px;">Grading against verified question key.</p>
     </div>
   `;
 
@@ -275,36 +403,28 @@ async function submitQuizFinal() {
     const res = await fetch(`${API_BASE}/api/quizzes/submit`, {
       method: "POST",
       headers: { ...Auth.getHeaders(), "Content-Type": "application/json" },
-      body: JSON.stringify({
-        attemptId,
-        answers: userAnswers,
-      }),
+      body: JSON.stringify({ attemptId, answers: userAnswers }),
     });
     const data = await res.json();
 
     if (data.success) {
-      // Clear local storage cache
       try {
         localStorage.removeItem(`quiz_answers_${attemptId}`);
-      } catch (e) {}
-
-      // Redirect to Results Page
-      window.location.href = `results.html?attemptId=${attemptId}`;
+        localStorage.removeItem(`quiz_flags_${attemptId}`);
+      } catch {}
+      window.location.href = `results.html?attemptId=${encodeURIComponent(attemptId)}`;
     } else {
+      isSubmitted = false;
       showToast(data.message || "Submission failed.", "error");
     }
   } catch (err) {
+    isSubmitted = false;
     showToast("Submission error: " + err.message, "error");
   }
 }
 
-// Utilities
 function getDifficultyBadgeClass(diff) {
   if (diff === "Easy") return "badge-easy";
   if (diff === "Medium") return "badge-medium";
   return "badge-hard";
-}
-
-function escapeQuotes(str) {
-  return str.replace(/'/g, "\\'").replace(/"/g, "&quot;");
 }

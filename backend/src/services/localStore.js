@@ -1,7 +1,10 @@
 import fs from "fs";
 import path from "path";
+import { fileURLToPath } from "url";
 
-const DATA_FILE = path.resolve("./data/local-db.json");
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const DATA_FILE = path.resolve(__dirname, "../../data/local-db.json");
 
 // Ensure data folder exists
 const dataDir = path.dirname(DATA_FILE);
@@ -11,6 +14,7 @@ if (!fs.existsSync(dataDir)) {
 
 function getDefaultData() {
   return {
+    folders: [],
     materials: [],
     questions: [],
     quizzes: [],
@@ -27,6 +31,7 @@ function loadData() {
       const content = fs.readFileSync(DATA_FILE, "utf-8");
       const parsed = JSON.parse(content);
       return {
+        folders: parsed.folders || [],
         materials: parsed.materials || [],
         questions: parsed.questions || [],
         quizzes: parsed.quizzes || [],

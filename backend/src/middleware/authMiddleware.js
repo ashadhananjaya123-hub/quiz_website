@@ -23,7 +23,8 @@ export async function requireAuth(req, res, next) {
     // In local development mode when Supabase is not configured yet
     if (!isSupabaseConfigured) {
       const devRole = req.headers["x-dev-role"] || (token?.includes("student") ? "student" : "teacher");
-      const devUserId = req.headers["x-dev-user-id"] || "00000000-0000-0000-0000-000000000001";
+      const defaultId = devRole === "student" ? "00000000-0000-0000-0000-000000000002" : "00000000-0000-0000-0000-000000000001";
+      const devUserId = req.headers["x-dev-user-id"] || defaultId;
       req.user = { id: devUserId, email: `${devRole}@college.edu` };
       req.profile = { id: devUserId, role: devRole, full_name: `Prof. Turing (${devRole})`, email: `${devRole}@college.edu` };
       return next();

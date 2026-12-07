@@ -2,6 +2,9 @@ import express from "express";
 import { requireTeacher } from "../middleware/authMiddleware.js";
 import {
   generateQuestions,
+  generateQuestionsFromTopic,
+  createManualQuestion,
+  findDuplicateQuestions,
   getQuestions,
   getQuestionBankStats,
   updateQuestion,
@@ -14,6 +17,9 @@ import {
 const router = express.Router();
 
 router.post("/generate", requireTeacher, generateQuestions);
+router.post("/generate-topic", requireTeacher, generateQuestionsFromTopic);
+router.post("/", requireTeacher, createManualQuestion);
+router.get("/duplicates", requireTeacher, findDuplicateQuestions);
 router.get("/stats", requireTeacher, getQuestionBankStats);
 router.get("/", requireTeacher, getQuestions);
 router.put("/:id", requireTeacher, updateQuestion);

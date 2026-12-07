@@ -1,8 +1,14 @@
 import fs from "fs";
 import path from "path";
+import { fileURLToPath } from "url";
 import { supabaseAdmin, isSupabaseConfigured } from "../config/supabase.js";
-import { generateMCQsFromPDF } from "../services/geminiService.js";
+import { generateMCQsFromPDF, generateMCQsFromText } from "../services/geminiService.js";
 import { localStore } from "../services/localStore.js";
+import { parseMaterialMeta, encodeMaterialTitle } from "./materialController.js";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const BACKEND_ROOT = path.resolve(__dirname, "../..");
 
 /**
  * Controller: Generate questions on demand for an existing study material.
@@ -12,7 +18,7 @@ export async function generateQuestions(req, res) {
   const teacherId = req.profile?.id || "default_teacher";
 
   try {
-    let localPdfPath = "./sample.pdf"; // Fallback to sample if local
+    let localPdfPath = path.join(BACKEND_ROOT, "sample.pdf"); // Fallback to sample if local
 
     if (isSupabaseConfigured && materialId) {
       // Find material in Supabase
@@ -34,7 +40,7 @@ export async function generateQuestions(req, res) {
           .download(material.storage_path);
 
         if (!downloadError && fileBlob) {
-          const tempDir = path.resolve("./temp");
+          const tempDir = path.join(BACKEND_ROOT, "temp");
           if (!fs.existsSync(tempDir)) fs.mkdirSync(tempDir, { recursive: true });
           localPdfPath = path.join(tempDir, `download_${Date.now()}.pdf`);
           const arrayBuffer = await fileBlob.arrayBuffer();
@@ -76,14 +82,24 @@ export async function generateQuestions(req, res) {
       status: "pending",
     }));
 
+    let materialMeta = null;
     if (isSupabaseConfigured && materialId) {
+      const { data: matRow } = await supabaseAdmin.from("study_materials").select("*").eq("id", materialId).single();
+      if (matRow) materialMeta = parseMaterialMeta(matRow);
       const { data, error } = await supabaseAdmin.from("questions").insert(rows).select();
       if (error) {
         return res.status(500).json({ success: false, message: "Database insert error: " + error.message });
       }
-      savedQuestions = data;
+      savedQuestions = (data || []).map((q) => ({
+        ...q,
+        study_materials: materialMeta ? { id: materialMeta.id, title: materialMeta.title, folder: materialMeta.folder } : null,
+      }));
     } else {
-      savedQuestions = localStore.insertMany("questions", rows);
+      const matRow = materialId ? parseMaterialMeta(localStore.findById("materials", materialId)) : null;
+      savedQuestions = localStore.insertMany("questions", rows).map((q) => ({
+        ...q,
+        study_materials: matRow ? { id: matRow.id, title: matRow.title, folder: matRow.folder } : null,
+      }));
     }
 
     return res.json({
@@ -105,24 +121,31 @@ export async function generateQuestions(req, res) {
  */
 export async function getQuestions(req, res) {
   const teacherId = req.profile?.id || "default_teacher";
-  const { status, difficulty, materialId, search, page, limit } = req.query;
+  const { status, difficulty, materialId, folder, search, page, limit } = req.query;
 
   try {
     let questions = [];
 
     if (!isSupabaseConfigured) {
-      const allQuestions = localStore.get("questions").filter((q) => q.teacher_id === teacherId);
-      const materials = localStore.get("materials");
+      const allQuestions = localStore
+        .get("questions")
+        .filter((q) => q.teacher_id === teacherId)
+        .slice()
+        .reverse();
+      const materials = localStore.get("materials").map(parseMaterialMeta);
       const matMap = new Map(materials.map((m) => [m.id, m]));
 
-      questions = allQuestions.map((q) => ({
-        ...q,
-        study_materials: q.material_id ? { title: matMap.get(q.material_id)?.title } : null,
-      }));
+      questions = allQuestions.map((q) => {
+        const m = q.material_id ? matMap.get(q.material_id) : null;
+        return {
+          ...q,
+          study_materials: m ? { id: m.id, title: m.title, folder: m.folder } : null,
+        };
+      });
     } else {
       let query = supabaseAdmin
         .from("questions")
-        .select("*, study_materials:study_materials!fk_questions_material(title)")
+        .select("*, study_materials:study_materials!fk_questions_material(id, title)")
         .eq("teacher_id", teacherId)
         .order("created_at", { ascending: false });
 
@@ -140,7 +163,13 @@ export async function getQuestions(req, res) {
       if (error) {
         return res.status(500).json({ success: false, message: error.message });
       }
-      questions = data || [];
+      questions = (data || []).map((q) => {
+        const parsedMat = q.study_materials ? parseMaterialMeta(q.study_materials) : null;
+        return {
+          ...q,
+          study_materials: parsedMat ? { id: parsedMat.id, title: parsedMat.title, folder: parsedMat.folder } : null,
+        };
+      });
     }
 
     // Apply filters in local mode
@@ -154,6 +183,10 @@ export async function getQuestions(req, res) {
       if (materialId && materialId !== "all") {
         questions = questions.filter((q) => q.material_id === materialId);
       }
+    }
+
+    if (folder && folder !== "all") {
+      questions = questions.filter((q) => (q.study_materials?.folder || "General") === folder);
     }
 
     // Multi-field search: question_text, explanation, options
@@ -536,3 +569,234 @@ export async function deleteQuestion(req, res) {
     return res.status(500).json({ success: false, message: error.message });
   }
 }
+
+/**
+ * Controller: Generate questions directly from a topic or pasted lecture notes (no PDF required).
+ */
+export async function generateQuestionsFromTopic(req, res) {
+  const {
+    topic = "",
+    content = "",
+    folder = "General",
+    count = 5,
+    difficultyPreference = "Balanced",
+    customInstructions = "",
+    autoApprove = false,
+  } = req.body;
+  const teacherId = req.profile?.id || "default_teacher";
+
+  if (!String(topic).trim() && !String(content).trim()) {
+    return res.status(400).json({
+      success: false,
+      message: "Please provide a topic title or paste study notes.",
+    });
+  }
+
+  try {
+    const safeCount = Math.min(25, Math.max(1, parseInt(count, 10) || 5));
+    const aiQuestions = await generateMCQsFromText({
+      topic: String(topic).trim(),
+      content: String(content).trim(),
+      count: safeCount,
+      difficultyPreference,
+      customInstructions: String(customInstructions || "").trim(),
+    });
+
+    let materialId = null;
+    const matTitle = String(topic).trim() || "Topic & Notes Generation";
+    const cleanFolder = String(folder || "General").trim() || "General";
+
+    if (isSupabaseConfigured) {
+      const { data: mat } = await supabaseAdmin
+        .from("study_materials")
+        .insert({
+          teacher_id: teacherId,
+          title: encodeMaterialTitle(matTitle, cleanFolder, 0),
+          file_name: "topic-notes.txt",
+          file_url: "",
+          storage_path: "",
+          file_size: Buffer.byteLength(String(content || topic), "utf8"),
+        })
+        .select()
+        .single();
+      materialId = mat?.id || null;
+    } else {
+      if (cleanFolder !== "General") {
+        const exists = localStore
+          .get("folders")
+          .find((f) => f.teacher_id === teacherId && f.name.toLowerCase() === cleanFolder.toLowerCase());
+        if (!exists) localStore.insert("folders", { teacher_id: teacherId, name: cleanFolder });
+      }
+      const localMat = localStore.insert("materials", {
+        teacher_id: teacherId,
+        title: matTitle,
+        folder: cleanFolder,
+        sort_order: 0,
+        file_name: "topic-notes.txt",
+        file_url: "",
+        storage_path: "",
+        file_size: Buffer.byteLength(String(content || topic), "utf8"),
+      });
+      materialId = localMat.id;
+    }
+
+    const statusValue = autoApprove ? "approved" : "pending";
+    const rows = aiQuestions.map((q) => ({
+      material_id: materialId,
+      teacher_id: teacherId,
+      question_text: q.question,
+      options: q.options,
+      correct_answer: q.correctAnswer,
+      difficulty: q.difficulty,
+      explanation: q.explanation,
+      status: statusValue,
+    }));
+
+    let savedQuestions = [];
+    if (isSupabaseConfigured) {
+      const { data, error } = await supabaseAdmin.from("questions").insert(rows).select();
+      if (error) {
+        return res.status(500).json({ success: false, message: error.message });
+      }
+      savedQuestions = (data || []).map((q) => ({
+        ...q,
+        study_materials: { id: materialId, title: matTitle, folder: cleanFolder },
+      }));
+    } else {
+      savedQuestions = localStore.insertMany("questions", rows).map((q) => ({
+        ...q,
+        study_materials: { id: materialId, title: matTitle, folder: cleanFolder },
+      }));
+    }
+
+    return res.status(201).json({
+      success: true,
+      message: `Generated ${savedQuestions.length} MCQs in "${cleanFolder}" from "${matTitle}".`,
+      material: { id: materialId, title: matTitle, folder: cleanFolder },
+      questions: savedQuestions,
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+}
+
+/**
+ * Controller: Manually create a single question directly in the Question Bank.
+ */
+export async function createManualQuestion(req, res) {
+  const teacherId = req.profile?.id || "default_teacher";
+  const {
+    question_text,
+    options,
+    correct_answer,
+    difficulty = "Medium",
+    explanation = "",
+    material_id = null,
+    status = "approved",
+  } = req.body;
+
+  if (!question_text || typeof question_text !== "string" || !question_text.trim()) {
+    return res.status(400).json({ success: false, message: "Question text is required." });
+  }
+  if (!Array.isArray(options) || options.length !== 4 || options.some((o) => !String(o).trim())) {
+    return res.status(400).json({ success: false, message: "Exactly 4 non-empty options are required." });
+  }
+  const cleanOptions = options.map((o) => String(o).trim());
+  if (new Set(cleanOptions).size !== 4) {
+    return res.status(400).json({ success: false, message: "All 4 options must be distinct." });
+  }
+  const matchedCorrect = cleanOptions.find((o) => o === String(correct_answer || "").trim());
+  if (!matchedCorrect) {
+    return res.status(400).json({ success: false, message: "Correct answer must match one of the 4 options." });
+  }
+  const validDifficulty = ["Easy", "Medium", "Hard"].includes(difficulty) ? difficulty : "Medium";
+  const validStatus = ["approved", "pending", "rejected"].includes(status) ? status : "approved";
+
+  const row = {
+    material_id: material_id || null,
+    teacher_id: teacherId,
+    question_text: question_text.trim(),
+    options: cleanOptions,
+    correct_answer: matchedCorrect,
+    difficulty: validDifficulty,
+    explanation: String(explanation || "").trim() || "Instructor-authored question.",
+    status: validStatus,
+  };
+
+  try {
+    if (!isSupabaseConfigured) {
+      const created = localStore.insert("questions", row);
+      return res.status(201).json({ success: true, message: "Question created.", question: created });
+    }
+
+    const { data, error } = await supabaseAdmin.from("questions").insert(row).select().single();
+    if (error) {
+      return res.status(500).json({ success: false, message: error.message });
+    }
+    return res.status(201).json({ success: true, message: "Question created.", question: data });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+}
+
+/**
+ * Controller: Detect potential duplicate or near-duplicate questions in the Question Bank.
+ */
+export async function findDuplicateQuestions(req, res) {
+  const teacherId = req.profile?.id || "default_teacher";
+
+  try {
+    let questions = [];
+    if (!isSupabaseConfigured) {
+      questions = localStore.get("questions").filter((q) => q.teacher_id === teacherId);
+    } else {
+      const { data, error } = await supabaseAdmin
+        .from("questions")
+        .select("id, question_text, difficulty, status, created_at")
+        .eq("teacher_id", teacherId);
+      if (error) return res.status(500).json({ success: false, message: error.message });
+      questions = data || [];
+    }
+
+    const tokenize = (text) =>
+      new Set(
+        String(text || "")
+          .toLowerCase()
+          .replace(/[^a-z0-9\s]/g, " ")
+          .split(/\s+/)
+          .filter((w) => w.length > 2)
+      );
+
+    const pairs = [];
+    for (let i = 0; i < questions.length; i++) {
+      const tokensA = tokenize(questions[i].question_text);
+      if (tokensA.size === 0) continue;
+      for (let j = i + 1; j < questions.length; j++) {
+        const tokensB = tokenize(questions[j].question_text);
+        if (tokensB.size === 0) continue;
+        let intersection = 0;
+        for (const t of tokensA) {
+          if (tokensB.has(t)) intersection++;
+        }
+        const union = tokensA.size + tokensB.size - intersection;
+        const similarity = union > 0 ? intersection / union : 0;
+        if (similarity >= 0.7) {
+          pairs.push({
+            similarity: Math.round(similarity * 100),
+            primary: questions[i],
+            duplicate: questions[j],
+          });
+        }
+      }
+    }
+
+    return res.json({
+      success: true,
+      duplicatesCount: pairs.length,
+      pairs: pairs.slice(0, 50),
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+}
+

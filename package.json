@@ -1,0 +1,15 @@
+{
+  "name": "ai-quiz-management-system",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "backend"
+  ],
+  "scripts": {
+    "dev": "node backend/src/server.js",
+    "start": "node backend/src/server.js",
+    "build": "node --check backend/src/server.js",
+    "lint": "node --check backend/src/server.js"
+  }
+}

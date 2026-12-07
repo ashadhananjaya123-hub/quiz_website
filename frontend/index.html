@@ -3,136 +3,407 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Login - AI Quiz Management System</title>
+  <title>Sign In - AI Quiz Studio</title>
+  <meta name="description" content="AI-powered quiz authoring, randomized exam delivery, and mastery analytics for educators and students." />
   <link rel="stylesheet" href="css/styles.css" />
   <style>
-    .auth-page {
+    .auth-shell {
       min-height: 100vh;
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      background: var(--bg-main);
+    }
+
+    .auth-editorial {
+      background: var(--bg-sidebar);
+      color: #f8fafc;
+      padding: 40px 56px;
       display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border-right: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .brand-lockup {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: #ffffff;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: #94a3b8;
+    }
+
+    .editorial-hero {
+      max-width: 520px;
+      margin: 40px 0;
+    }
+
+    .editorial-kicker {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #60a5fa;
+      margin-bottom: 14px;
+    }
+
+    .editorial-heading {
+      font-size: clamp(28px, 3vw, 38px);
+      font-weight: 800;
+      line-height: 1.15;
+      letter-spacing: -0.025em;
+      color: #ffffff;
+      margin-bottom: 16px;
+    }
+
+    .editorial-lead {
+      font-size: 15px;
+      line-height: 1.65;
+      color: #cbd5e1;
+      margin-bottom: 32px;
+    }
+
+    .workflow-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .workflow-item {
+      padding: 16px;
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+    }
+
+    .workflow-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: var(--radius-sm);
+      background: rgba(59, 130, 246, 0.16);
+      color: #93c5fd;
+      display: inline-flex;
       align-items: center;
       justify-content: center;
-      background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
-      padding: 20px;
+      margin-bottom: 10px;
     }
+
+    .workflow-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #f8fafc;
+      margin-bottom: 4px;
+    }
+
+    .workflow-desc {
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: #94a3b8;
+    }
+
+    .editorial-footer {
+      font-size: 12.5px;
+      color: #94a3b8;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .auth-panel {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 36px 28px;
+      position: relative;
+    }
+
+    .auth-topbar {
+      position: absolute;
+      top: 24px;
+      right: 28px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .theme-toggle-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-color);
+      background: var(--bg-card);
+      color: var(--text-main);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out);
+    }
+
+    .theme-toggle-btn:hover {
+      background: var(--bg-subtle);
+      border-color: var(--border-strong);
+    }
+
     .auth-box {
-      background: white;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
       border-radius: var(--radius-lg);
       width: 100%;
-      max-width: 440px;
-      padding: 36px;
-      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 10px 10px -5px rgba(0, 0, 0, 0.1);
+      max-width: 420px;
+      padding: 32px;
+      box-shadow: var(--shadow-sm);
     }
+
+    .auth-heading {
+      font-size: 21px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-main);
+    }
+
+    .auth-sub {
+      font-size: 13.5px;
+      color: var(--text-muted);
+      margin-top: 4px;
+      margin-bottom: 22px;
+    }
+
     .auth-tabs {
       display: flex;
-      border-bottom: 2px solid var(--border-color);
-      margin-bottom: 24px;
+      border-bottom: 1px solid var(--border-color);
+      margin-bottom: 20px;
+      gap: 4px;
     }
+
     .auth-tab {
       flex: 1;
-      padding: 12px;
+      padding: 10px 12px;
       text-align: center;
+      font-size: 13.5px;
       font-weight: 600;
       color: var(--text-muted);
       cursor: pointer;
       border-bottom: 2px solid transparent;
-      margin-bottom: -2px;
+      margin-bottom: -1px;
+      background: transparent;
+      border-top: 0;
+      border-left: 0;
+      border-right: 0;
+      font-family: inherit;
     }
+
     .auth-tab.active {
       color: var(--primary);
-      border-color: var(--primary);
+      border-bottom-color: var(--primary);
     }
+
     .role-toggle-group {
-      display: flex;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
       gap: 10px;
-      margin-bottom: 20px;
     }
-    .role-pill {
-      flex: 1;
-      padding: 10px;
-      border: 2px solid var(--border-color);
+
+    .role-option {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 12px;
+      min-height: 42px;
+      border: 1px solid var(--border-color);
       border-radius: var(--radius-sm);
-      text-align: center;
+      background: var(--bg-card);
+      color: var(--text-secondary);
+      font-size: 13.5px;
       font-weight: 600;
+      font-family: inherit;
       cursor: pointer;
-      transition: all 0.2s;
+      transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out), color 150ms var(--ease-out);
     }
-    .role-pill.active {
+
+    .role-option:hover {
+      border-color: var(--border-strong);
+      background: var(--bg-subtle);
+    }
+
+    .role-option.active {
       border-color: var(--primary);
-      background-color: var(--primary-light);
+      background: var(--primary-light);
       color: var(--primary);
     }
+
     .dev-mode-box {
-      margin-top: 24px;
-      padding: 14px;
-      background: #f8fafc;
-      border: 1px dashed #cbd5e1;
+      margin-top: 22px;
+      padding: 16px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-color);
       border-radius: var(--radius-md);
-      font-size: 13px;
+    }
+
+    @media (max-width: 960px) {
+      .auth-shell {
+        grid-template-columns: 1fr;
+      }
+      .auth-editorial {
+        padding: 28px 24px;
+      }
+      .workflow-grid {
+        grid-template-columns: 1fr;
+      }
+      .auth-panel {
+        padding: 64px 20px 36px;
+      }
     }
   </style>
 </head>
-<body class="auth-page">
-
-  <div class="auth-box">
-    <!-- Header -->
-    <div style="text-align: center; margin-bottom: 28px;">
-      <div class="logo-badge" style="margin: 0 auto 12px; width: 48px; height: 48px; font-size: 24px;">✦</div>
-      <h1 style="font-size: 22px; font-weight: 800; color: var(--text-main);">AI Quiz System</h1>
-      <p style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">AI-Powered Quiz Generation & Management</p>
-    </div>
-
-    <!-- Tabs: Sign In / Register -->
-    <div class="auth-tabs">
-      <div class="auth-tab active" id="tab-login" onclick="switchAuthTab('login')">Sign In</div>
-      <div class="auth-tab" id="tab-signup" onclick="switchAuthTab('signup')">Create Account</div>
-    </div>
-
-    <!-- Role Selection -->
-    <div class="form-group">
-      <label class="form-label">I am a:</label>
-      <div class="role-toggle-group">
-        <div class="role-pill active" id="role-teacher" onclick="selectRole('teacher')">
-          👨‍🏫 Teacher
+<body>
+  <div class="auth-shell">
+    <!-- Left Editorial Overview -->
+    <aside class="auth-editorial">
+      <div class="brand-lockup">
+        <div class="logo-mark">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+            <path d="m9 9.5 2 2 4-4"/>
+          </svg>
         </div>
-        <div class="role-pill" id="role-student" onclick="selectRole('student')">
-          🎓 Student
+        <div>
+          <div class="brand-title">AI Quiz Studio</div>
+          <div class="brand-sub">Assessment & Mastery Platform</div>
         </div>
       </div>
-    </div>
 
-    <!-- Auth Form -->
-    <form id="auth-form">
-      <div class="form-group" id="group-fullname" style="display: none;">
-        <label class="form-label" for="full-name">Full Name</label>
-        <input type="text" id="full-name" class="form-input" placeholder="e.g. Dr. Jane Doe" />
+      <div class="editorial-hero">
+        <div class="editorial-kicker">Academic Assessment Workspace</div>
+        <h1 class="editorial-heading">Turn course materials into rigorous, verifiable quizzes.</h1>
+        <p class="editorial-lead">
+          Author validated MCQ banks from PDFs or lecture notes, enforce exact difficulty quotas, share 6-character exam access codes, and help students close knowledge gaps with targeted practice.
+        </p>
+
+        <div class="workflow-grid">
+          <div class="workflow-item">
+            <div class="workflow-icon">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
+            </div>
+            <div class="workflow-title">PDF & Notes Ingestion</div>
+            <div class="workflow-desc">Generate calibrated Easy, Medium, and Hard MCQs from uploaded PDFs or pasted topic notes.</div>
+          </div>
+
+          <div class="workflow-item">
+            <div class="workflow-icon">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            </div>
+            <div class="workflow-title">Curated Question Bank</div>
+            <div class="workflow-desc">Author custom questions, scan for near-duplicates, and approve items before exams go live.</div>
+          </div>
+
+          <div class="workflow-item">
+            <div class="workflow-icon">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            </div>
+            <div class="workflow-title">Randomized Exam Delivery</div>
+            <div class="workflow-desc">Per-attempt shuffling, server-side answer keys, 6-character join codes, and printable exam sheets.</div>
+          </div>
+
+          <div class="workflow-item">
+            <div class="workflow-icon">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+            </div>
+            <div class="workflow-title">Analytics & Weak-Area Drills</div>
+            <div class="workflow-desc">Gradebook CSV exports, item accuracy tables, and interactive flashcard practice on missed concepts.</div>
+          </div>
+        </div>
       </div>
 
-      <div class="form-group">
-        <label class="form-label" for="email">Email Address</label>
-        <input type="email" id="email" class="form-input" placeholder="name@college.edu" required />
+      <div class="editorial-footer">
+        <span>Teacher Authoring Portal</span>
+        <span class="meta-sep">·</span>
+        <span>Distraction-Free Exam Runner</span>
+        <span class="meta-sep">·</span>
+        <span>Light & Dark Themes</span>
+      </div>
+    </aside>
+
+    <!-- Right Auth Card -->
+    <main class="auth-panel">
+      <div class="auth-topbar">
+        <button type="button" class="theme-toggle-btn" data-theme-toggle onclick="Theme.toggle()" aria-label="Toggle theme"></button>
       </div>
 
-      <div class="form-group">
-        <label class="form-label" for="password">Password</label>
-        <input type="password" id="password" class="form-input" placeholder="••••••••" required />
-      </div>
+      <div class="auth-box">
+        <h2 class="auth-heading" id="auth-card-title">Welcome back</h2>
+        <p class="auth-sub" id="auth-card-sub">Sign in to access your assessments or question bank.</p>
 
-      <button type="submit" class="btn btn-primary" style="width: 100%; padding: 12px; font-size: 15px;" id="auth-submit-btn">
-        Sign In
-      </button>
-    </form>
+        <div class="auth-tabs" role="tablist">
+          <button type="button" class="auth-tab active" id="tab-login" onclick="switchAuthTab('login')">Sign In</button>
+          <button type="button" class="auth-tab" id="tab-signup" onclick="switchAuthTab('signup')">Create Account</button>
+        </div>
 
-    <!-- Quick Development Launch / Demo Bypass -->
-    <div class="dev-mode-box">
-      <div style="font-weight: 700; color: var(--text-main); margin-bottom: 6px;">⚡ Quick Development Access:</div>
-      <p style="color: var(--text-muted); margin-bottom: 10px;">
-        Instant one-click access for local testing:
-      </p>
-      <div style="display: flex; gap: 8px;">
-        <button class="btn btn-secondary btn-sm" style="flex: 1;" onclick="launchDevSession('teacher')">Enter as Teacher</button>
-        <button class="btn btn-secondary btn-sm" style="flex: 1;" onclick="launchDevSession('student')">Enter as Student</button>
+        <div class="form-group">
+          <label class="form-label">Workspace Role</label>
+          <div class="role-toggle-group">
+            <button type="button" class="role-option active" id="role-teacher" onclick="selectRole('teacher')">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+              <span>Instructor</span>
+            </button>
+            <button type="button" class="role-option" id="role-student" onclick="selectRole('student')">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+              <span>Student</span>
+            </button>
+          </div>
+        </div>
+
+        <form id="auth-form">
+          <div class="form-group" id="group-fullname" style="display: none;">
+            <label class="form-label" for="full-name">Full Name</label>
+            <input type="text" id="full-name" class="form-input" placeholder="e.g. Dr. Jane Doe" />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="email">Email Address</label>
+            <input type="email" id="email" class="form-input" placeholder="name@institution.edu" required />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="password">Password</label>
+            <input type="password" id="password" class="form-input" placeholder="Enter your password" required />
+          </div>
+
+          <button type="submit" class="btn btn-primary" style="width: 100%;" id="auth-submit-btn">
+            Sign In
+          </button>
+        </form>
+
+        <div class="dev-mode-box">
+          <div style="font-size: 12.5px; font-weight: 700; color: var(--text-main); margin-bottom: 4px;">
+            Instant Demo Access
+          </div>
+          <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 10px;">
+            Explore either portal immediately with a preconfigured local workspace.
+          </p>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="launchDevSession('teacher')">
+              Enter as Teacher
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="launchDevSession('student')">
+              Enter as Student
+            </button>
+          </div>
+        </div>
       </div>
-    </div>
+    </main>
   </div>
 
   <script src="js/config.js"></script>
@@ -146,7 +417,12 @@
       document.getElementById("tab-login").classList.toggle("active", mode === "login");
       document.getElementById("tab-signup").classList.toggle("active", mode === "signup");
       document.getElementById("group-fullname").style.display = mode === "signup" ? "block" : "none";
-      document.getElementById("auth-submit-btn").textContent = mode === "login" ? "Sign In" : "Register & Start";
+      document.getElementById("auth-submit-btn").textContent = mode === "login" ? "Sign In" : "Create Account";
+      document.getElementById("auth-card-title").textContent = mode === "login" ? "Welcome back" : "Create your account";
+      document.getElementById("auth-card-sub").textContent =
+        mode === "login"
+          ? "Sign in to access your assessments or question bank."
+          : "Register as an instructor or student to get started.";
     }
 
     function selectRole(role) {
@@ -156,7 +432,7 @@
     }
 
     async function launchDevSession(role) {
-      showToast(`Connecting to Supabase session for ${role}...`, "info");
+      showToast(`Starting ${role} workspace session...`, "info");
       try {
         const res = await fetch(`${API_BASE}/api/auth/quick-access`, {
           method: "POST",
@@ -166,10 +442,10 @@
         const data = await res.json();
         if (data.success) {
           Auth.setSession(data.token, data.profile);
-          showToast(`Welcome! Logged in as ${data.profile.full_name || role}.`, "success");
+          showToast(`Signed in as ${data.profile.full_name || role}.`, "success");
           setTimeout(() => {
             window.location.href = data.profile.role === "teacher" ? "teacher-dashboard.html" : "student-dashboard.html";
-          }, 400);
+          }, 300);
         } else {
           showToast(data.message || "Login failed.", "error");
         }
@@ -190,9 +466,10 @@
 
       try {
         const endpoint = currentAuthMode === "signup" ? "/api/auth/register" : "/api/auth/login";
-        const payload = currentAuthMode === "signup" 
-          ? { email, password, role: selectedRole, fullName }
-          : { email, password };
+        const payload =
+          currentAuthMode === "signup"
+            ? { email, password, role: selectedRole, fullName }
+            : { email, password };
 
         const res = await fetch(`${API_BASE}${endpoint}`, {
           method: "POST",
@@ -203,10 +480,10 @@
 
         if (data.success) {
           Auth.setSession(data.token, data.profile);
-          showToast(`Success! Welcome ${data.profile.full_name || email}.`, "success");
+          showToast(`Welcome ${data.profile.full_name || email}.`, "success");
           setTimeout(() => {
             window.location.href = data.profile.role === "teacher" ? "teacher-dashboard.html" : "student-dashboard.html";
-          }, 400);
+          }, 300);
         } else {
           showToast(data.message || "Authentication failed.", "error");
         }
@@ -214,7 +491,7 @@
         showToast("Network error: " + err.message, "error");
       } finally {
         btn.disabled = false;
-        btn.textContent = currentAuthMode === "login" ? "Sign In" : "Register & Start";
+        btn.textContent = currentAuthMode === "login" ? "Sign In" : "Create Account";
       }
     });
   </script>

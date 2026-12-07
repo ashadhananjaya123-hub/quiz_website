@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Student Dashboard - AI Quiz System</title>
+  <title>Student Portal - AI Quiz Studio</title>
   <link rel="stylesheet" href="css/styles.css" />
   <link rel="stylesheet" href="css/components.css" />
 </head>
@@ -13,7 +13,12 @@
     <!-- Sidebar Navigation -->
     <aside class="sidebar">
       <div class="sidebar-header">
-        <div class="logo-badge">✦</div>
+        <div class="logo-mark">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+            <path d="m9 9.5 2 2 4-4"/>
+          </svg>
+        </div>
         <div>
           <div class="sidebar-title">AI Quiz Studio</div>
           <div class="sidebar-subtitle">Student Portal</div>
@@ -21,9 +26,23 @@
       </div>
 
       <nav class="sidebar-nav">
-        <a class="nav-item active">
-          <span class="nav-icon">📚</span>
-          <span>My Quizzes</span>
+        <a class="nav-item active" data-section="student-quizzes-section" data-heading="Available Quizzes & Mastery">
+          <span class="nav-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+          </span>
+          <span>Available Quizzes</span>
+        </a>
+        <a class="nav-item" data-section="student-practice-section" data-heading="Weak-Area Practice & Flashcards">
+          <span class="nav-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
+          </span>
+          <span>Practice Weak Areas</span>
+        </a>
+        <a class="nav-item" data-section="student-history-section" data-heading="Attempt History & Reviews">
+          <span class="nav-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          </span>
+          <span>Attempt History</span>
         </a>
       </nav>
 
@@ -35,84 +54,169 @@
             <div class="user-role-tag">Learner</div>
           </div>
         </div>
-        <button class="btn btn-secondary btn-sm" onclick="Auth.clearSession()" title="Sign Out">🚪</button>
+        <div class="sidebar-actions">
+          <button type="button" class="icon-btn-dark" data-theme-toggle onclick="Theme.toggle()" title="Toggle theme"></button>
+          <button type="button" class="icon-btn-dark" onclick="Auth.clearSession()" title="Sign Out" aria-label="Sign Out">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+          </button>
+        </div>
       </div>
     </aside>
 
     <!-- Main Content Area -->
     <main class="main-wrapper">
       <header class="top-navbar">
-        <div class="page-title">Available Quizzes & Performance</div>
-        <div>
-          <span class="badge badge-approved">Student Session</span>
+        <div class="page-title" id="student-page-heading">Available Quizzes & Mastery</div>
+        <div class="top-navbar-actions">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="switchStudentSection('student-practice-section')">
+            Practice Weak Areas
+          </button>
         </div>
       </header>
 
       <div class="content-body">
-        <!-- Summary Stats -->
-        <div class="stats-grid">
-          <div class="stat-card">
-            <div class="stat-info">
+
+        <!-- ==========================================
+             SECTION 1: AVAILABLE QUIZZES & MASTERY
+             ========================================== -->
+        <section id="student-quizzes-section" class="student-tab-section">
+          <!-- Summary Stats -->
+          <div class="stats-grid stats-grid-3">
+            <div class="stat-card">
               <div class="stat-label">Quizzes Completed</div>
               <div class="stat-value" id="student-stat-completed">0</div>
+              <div class="stat-meta">Evaluated submissions</div>
             </div>
-            <div class="stat-icon-wrapper" style="background: var(--primary-light); color: var(--primary);">🎯</div>
-          </div>
 
-          <div class="stat-card">
-            <div class="stat-info">
+            <div class="stat-card">
               <div class="stat-label">Average Score</div>
               <div class="stat-value" id="student-stat-avg">0%</div>
+              <div class="stat-meta">Across completed attempts</div>
             </div>
-            <div class="stat-icon-wrapper" style="background: var(--success-light); color: var(--success);">📊</div>
-          </div>
 
-          <div class="stat-card">
-            <div class="stat-info">
+            <div class="stat-card">
               <div class="stat-label">Highest Score</div>
               <div class="stat-value" id="student-stat-highest">0%</div>
-            </div>
-            <div class="stat-icon-wrapper" style="background: var(--warning-light); color: var(--warning);">🏆</div>
-          </div>
-        </div>
-
-        <!-- Available Quizzes Section -->
-        <div style="margin-bottom: 32px;">
-          <h2 style="font-size: 18px; font-weight: 700; margin-bottom: 16px;">Active Quizzes for You</h2>
-          <div id="available-quizzes-container">
-            <div style="text-align: center; padding: 40px;"><span class="spinner"></span> Loading available quizzes...</div>
-          </div>
-        </div>
-
-        <!-- Past Attempts Section -->
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <div class="card-title">My Quiz History & Results</div>
-              <div class="card-subtitle">Review your previous scores and study the AI explanations</div>
+              <div class="stat-meta">Personal best</div>
             </div>
           </div>
-          <div class="table-responsive">
-            <table class="table">
-              <thead>
-                <tr>
-                  <th>Quiz Title</th>
-                  <th>My Score</th>
-                  <th>Date Attempted</th>
-                  <th>Status</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody id="attempt-history-tbody">
-                <tr>
-                  <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 24px;">
-                    Loading your history...
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+
+          <!-- Join Quiz by Code + Difficulty Mastery -->
+          <div class="analytics-grid-2">
+            <div class="card" style="margin-bottom: 0;">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Join Quiz with Access Code</div>
+                  <div class="card-subtitle">Enter the 6-character code shared by your instructor</div>
+                </div>
+              </div>
+              <form id="join-code-form" style="display: flex; gap: 10px; align-items: center;">
+                <input
+                  type="text"
+                  id="join-code-input"
+                  class="form-input mono"
+                  placeholder="e.g. K7M9P2"
+                  maxlength="10"
+                  style="text-transform: uppercase; letter-spacing: 0.1em; font-weight: 700;"
+                  required
+                />
+                <button type="submit" class="btn btn-primary" id="join-code-btn">Join Quiz</button>
+              </form>
+            </div>
+
+            <div class="card" style="margin-bottom: 0;">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Difficulty Mastery</div>
+                  <div class="card-subtitle">Accuracy across Easy, Medium, and Hard questions</div>
+                </div>
+              </div>
+              <div id="student-difficulty-mastery">
+                <p style="color: var(--text-muted); font-size: 13px;">Loading mastery breakdown...</p>
+              </div>
+            </div>
           </div>
-        </div>
+
+          <!-- Available Quizzes Grid -->
+          <div style="margin-top: 28px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;">
+              <div>
+                <h2 style="font-size: 17px; font-weight: 700; color: var(--text-main);">Active Quizzes</h2>
+                <p style="font-size: 13px; color: var(--text-muted);">Published assessments ready for you to take</p>
+              </div>
+            </div>
+            <div id="available-quizzes-container" class="quiz-cards-grid">
+              <div style="text-align: center; padding: 40px; grid-column: 1 / -1;"><span class="spinner"></span> Loading available quizzes...</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==========================================
+             SECTION 2: PRACTICE WEAK AREAS & FLASHCARDS
+             ========================================== -->
+        <section id="student-practice-section" class="student-tab-section" style="display: none;">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Targeted Weak-Area Practice</div>
+                <div class="card-subtitle">AI builds flashcards and practice drills tailored to concepts you previously missed</div>
+              </div>
+              <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                <div class="segmented-control">
+                  <button type="button" class="segmented-btn active" id="practice-mode-flash" onclick="switchPracticeMode('flashcards')">Flashcards</button>
+                  <button type="button" class="segmented-btn" id="practice-mode-drill" onclick="switchPracticeMode('drill')">Self-Check Drill</button>
+                </div>
+                <button type="button" class="btn btn-primary btn-sm" id="generate-practice-btn" onclick="generateWeakAreaPractice()">
+                  Generate Practice Set
+                </button>
+              </div>
+            </div>
+
+            <div id="practice-stage-container">
+              <div style="text-align: center; padding: 36px; background: var(--bg-subtle); border-radius: var(--radius-md); color: var(--text-muted);">
+                <p style="font-size: 14.5px; font-weight: 600; color: var(--text-main); margin-bottom: 6px;">Ready for a personalized review session?</p>
+                <p style="font-size: 13px; margin-bottom: 16px;">Click "Generate Practice Set" to build flashcards and drill questions from your missed concepts.</p>
+                <button type="button" class="btn btn-primary" onclick="generateWeakAreaPractice()">
+                  Start Weak-Area Drill
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==========================================
+             SECTION 3: ATTEMPT HISTORY
+             ========================================== -->
+        <section id="student-history-section" class="student-tab-section" style="display: none;">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">My Quiz History & Results</div>
+                <div class="card-subtitle">Review your previous scores, per-question feedback, and explanations</div>
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Quiz Title</th>
+                    <th>Score</th>
+                    <th>Date Attempted</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="attempt-history-tbody">
+                  <tr>
+                    <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 24px;">
+                      Loading your history...
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
 
       </div>
     </main>

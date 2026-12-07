@@ -38,7 +38,6 @@ export function validateMCQs(questions) {
       if (!match) {
         errors.push(`Question #${qNum}: correctAnswer does not match any of the 4 options.`);
       } else {
-        // Normalize exact match to option string
         q.correctAnswer = match;
       }
     }
@@ -59,9 +58,6 @@ export function validateMCQs(questions) {
   };
 }
 
-/**
- * Fallback question pool for academic testing when Gemini API key is absent or quota is limited.
- */
 const ACADEMIC_FALLBACK_POOL = [
   {
     question: "Which of the following describes the primary role of a Model in the Model-View-Controller (MVC) architecture?",
@@ -89,12 +85,7 @@ const ACADEMIC_FALLBACK_POOL = [
   },
   {
     question: "In relational databases, which ACID property ensures that all operations in a transaction either complete entirely or are fully rolled back?",
-    options: [
-      "Atomicity",
-      "Consistency",
-      "Isolation",
-      "Durability",
-    ],
+    options: ["Atomicity", "Consistency", "Isolation", "Durability"],
     correctAnswer: "Atomicity",
     difficulty: "Easy",
     explanation: "Atomicity guarantees that all operations within the work unit are completed successfully; otherwise, the transaction is aborted at the point of failure.",
@@ -179,8 +170,6 @@ function generateFallbackMCQs(count = 5, difficultyPreference = "Balanced") {
   const hard = ACADEMIC_FALLBACK_POOL.filter((q) => q.difficulty === "Hard");
 
   const results = [];
-  let eIdx = 0, mIdx = 0, hIdx = 0;
-
   for (let i = 0; i < count; i++) {
     let poolToUse = ACADEMIC_FALLBACK_POOL;
     if (difficultyPreference === "Easy" && easy.length > 0) {
@@ -203,19 +192,62 @@ function generateFallbackMCQs(count = 5, difficultyPreference = "Balanced") {
   return results;
 }
 
+const MCQ_RESPONSE_SCHEMA = {
+  type: Type.ARRAY,
+  description: "List of multiple-choice questions",
+  items: {
+    type: Type.OBJECT,
+    properties: {
+      question: {
+        type: Type.STRING,
+        description: "The question text",
+      },
+      options: {
+        type: Type.ARRAY,
+        items: { type: Type.STRING },
+        description: "Exactly 4 distinct choices",
+      },
+      correctAnswer: {
+        type: Type.STRING,
+        description: "The exact matching text of the correct choice from options",
+      },
+      difficulty: {
+        type: Type.STRING,
+        enum: ["Easy", "Medium", "Hard"],
+        description: "Difficulty tier",
+      },
+      explanation: {
+        type: Type.STRING,
+        description: "Why this answer is correct",
+      },
+    },
+    required: ["question", "options", "correctAnswer", "difficulty", "explanation"],
+  },
+};
+
+function buildDifficultyGuideline(difficultyPreference) {
+  if (difficultyPreference === "Easy") {
+    return "1. Focus primarily on 'Easy' difficulty tier questions (fundamental definitions, core concepts, and direct recall).";
+  }
+  if (difficultyPreference === "Medium") {
+    return "1. Focus primarily on 'Medium' difficulty tier questions (conceptual application, functional comparisons, and practical scenarios).";
+  }
+  if (difficultyPreference === "Hard") {
+    return "1. Focus primarily on 'Hard' difficulty tier questions (edge cases, architectural trade-offs, and deep analytical synthesis).";
+  }
+  return "1. Provide an even, balanced mix of difficulty levels: 'Easy' (factual definitions and direct recall), 'Medium' (conceptual understanding and application), and 'Hard' (analytical synthesis and edge cases).";
+}
+
 /**
  * Generates MCQs from a local PDF file using the official Gemini SDK.
- * @param {string} filePath - Local absolute or relative path to PDF
- * @param {object} options - Options: { count: number, customInstructions: string, difficultyPreference: string }
- * @returns {Promise<Array>} Array of validated question objects
  */
 export async function generateMCQsFromPDF(filePath, options = {}) {
-  const count = parseInt(options.count, 10) || 5;
+  const count = Math.min(30, Math.max(1, parseInt(options.count, 10) || 5));
   const customInstructions = options.customInstructions || "";
   const difficultyPreference = options.difficultyPreference || "Balanced";
 
   if (!process.env.GEMINI_API_KEY) {
-    console.warn(`[GeminiService] GEMINI_API_KEY is not configured. Serving ${count} validated academic questions via engine.`);
+    console.warn(`[GeminiService] GEMINI_API_KEY is not configured. Serving ${count} validated academic questions via fallback engine.`);
     return generateFallbackMCQs(count, difficultyPreference);
   }
 
@@ -225,22 +257,10 @@ export async function generateMCQsFromPDF(filePath, options = {}) {
     console.log(`[GeminiService] Uploading PDF to Gemini Files API: ${filePath}`);
     uploadedFile = await ai.files.upload({
       file: filePath,
-      config: {
-        mimeType: "application/pdf",
-      },
+      config: { mimeType: "application/pdf" },
     });
 
-    console.log(`[GeminiService] Uploaded successfully with URI: ${uploadedFile.uri}`);
-
-    let difficultyGuideline = "1. Provide an even, balanced mix of difficulty levels: 'Easy' (factual definitions and direct recall), 'Medium' (conceptual understanding and application), and 'Hard' (analytical synthesis and edge cases).";
-    if (difficultyPreference === "Easy") {
-      difficultyGuideline = "1. Focus primarily on 'Easy' difficulty tier questions (fundamental definitions, core concepts, and direct recall).";
-    } else if (difficultyPreference === "Medium") {
-      difficultyGuideline = "1. Focus primarily on 'Medium' difficulty tier questions (conceptual application, functional comparisons, and practical scenarios).";
-    } else if (difficultyPreference === "Hard") {
-      difficultyGuideline = "1. Focus primarily on 'Hard' difficulty tier questions (edge cases, architectural trade-offs, and deep analytical synthesis).";
-    }
-
+    const difficultyGuideline = buildDifficultyGuideline(difficultyPreference);
     const prompt = `You are an expert academic examiner and professor.
 Analyze the attached document carefully and generate exactly ${count} academic Multiple-Choice Questions (MCQs) based STRICTLY on the contents of the attached PDF.
 
@@ -253,8 +273,6 @@ ${difficultyGuideline}
 6. Do NOT duplicate questions.
 ${customInstructions ? `Special teacher instructions: ${customInstructions}` : ""}`;
 
-    console.log(`[GeminiService] Calling Gemini model (${geminiModel}) for ${count} structured questions...`);
-
     const response = await ai.models.generateContent({
       model: geminiModel,
       contents: createUserContent([
@@ -263,63 +281,135 @@ ${customInstructions ? `Special teacher instructions: ${customInstructions}` : "
       ]),
       config: {
         responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.ARRAY,
-          description: "List of multiple-choice questions extracted from the document",
-          items: {
-            type: Type.OBJECT,
-            properties: {
-              question: {
-                type: Type.STRING,
-                description: "The question text",
-              },
-              options: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-                description: "Exactly 4 distinct choices",
-              },
-              correctAnswer: {
-                type: Type.STRING,
-                description: "The exact matching text of the correct choice from options",
-              },
-              difficulty: {
-                type: Type.STRING,
-                enum: ["Easy", "Medium", "Hard"],
-                description: "Difficulty tier",
-              },
-              explanation: {
-                type: Type.STRING,
-                description: "Why this answer is correct based on the text",
-              },
-            },
-            required: ["question", "options", "correctAnswer", "difficulty", "explanation"],
-          },
-        },
+        responseSchema: MCQ_RESPONSE_SCHEMA,
       },
     });
 
-    const rawText = response.text;
-    const questions = JSON.parse(rawText);
-
+    const questions = JSON.parse(response.text || "[]");
     const validation = validateMCQs(questions);
     if (!validation.valid) {
       throw new Error(`Generated questions failed validation: ${validation.errors.join("; ")}`);
     }
 
-    console.log(`[GeminiService] Successfully generated and validated ${questions.length} questions.`);
     return questions;
   } catch (error) {
-    console.warn(`[GeminiService] Gemini call encountered an issue (${error.message}). Serving validated academic fallback questions.`);
-    return generateFallbackMCQs(count);
+    console.warn(`[GeminiService] Gemini PDF call issue (${error.message}). Serving validated academic fallback questions.`);
+    return generateFallbackMCQs(count, difficultyPreference);
   } finally {
-    // Clean up Gemini Files API temporary file
     if (uploadedFile && uploadedFile.name) {
       try {
-        console.log(`[GeminiService] Cleaning up temporary Gemini file: ${uploadedFile.name}`);
         await ai.files.delete({ name: uploadedFile.name });
       } catch (cleanupErr) {
-        console.warn(`[GeminiService] Notice: could not delete temporary Gemini file (${cleanupErr.message})`);
+        console.warn(`[GeminiService] Could not delete temporary Gemini file: ${cleanupErr.message}`);
       }
     }
+  }
+}
+
+/**
+ * Generates MCQs from a topic name and/or pasted lecture notes without requiring a PDF.
+ */
+export async function generateMCQsFromText({
+  topic = "",
+  content = "",
+  count = 5,
+  difficultyPreference = "Balanced",
+  customInstructions = "",
+} = {}) {
+  const safeCount = Math.min(30, Math.max(1, parseInt(count, 10) || 5));
+
+  if (!process.env.GEMINI_API_KEY) {
+    return generateFallbackMCQs(safeCount, difficultyPreference);
+  }
+
+  try {
+    const difficultyGuideline = buildDifficultyGuideline(difficultyPreference);
+    const sourceText = content.trim()
+      ? `Topic: ${topic || "Academic Assessment"}\n\nReference Notes:\n${content.slice(0, 24000)}`
+      : `Topic: ${topic}`;
+
+    const prompt = `You are an expert academic examiner and professor.
+Generate exactly ${safeCount} academic Multiple-Choice Questions (MCQs) based on the following subject matter.
+
+${sourceText}
+
+Guidelines:
+${difficultyGuideline}
+2. For each question, provide exactly four distinct options (one unambiguously correct answer and three plausible distractors).
+3. The 'correctAnswer' MUST match the EXACT string of one of the 4 options.
+4. Provide a clear, educational 'explanation' for why the correct answer is right.
+5. Do NOT duplicate questions.
+${customInstructions ? `Special teacher instructions: ${customInstructions}` : ""}`;
+
+    const response = await ai.models.generateContent({
+      model: geminiModel,
+      contents: prompt,
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: MCQ_RESPONSE_SCHEMA,
+      },
+    });
+
+    const questions = JSON.parse(response.text || "[]");
+    const validation = validateMCQs(questions);
+    if (!validation.valid) {
+      throw new Error(`Generated questions failed validation: ${validation.errors.join("; ")}`);
+    }
+
+    return questions;
+  } catch (error) {
+    console.warn(`[GeminiService] Gemini topic generation issue (${error.message}). Serving fallback questions.`);
+    return generateFallbackMCQs(safeCount, difficultyPreference);
+  }
+}
+
+/**
+ * Generates targeted practice questions / study cards for a student's missed questions.
+ */
+export async function generateWeakAreaPractice({ missedQuestions = [], count = 5 } = {}) {
+  const safeCount = Math.min(10, Math.max(1, parseInt(count, 10) || 5));
+
+  if (!process.env.GEMINI_API_KEY || missedQuestions.length === 0) {
+    return generateFallbackMCQs(safeCount, "Medium");
+  }
+
+  try {
+    const summary = missedQuestions
+      .slice(0, 8)
+      .map(
+        (q, i) =>
+          `${i + 1}. Question: ${q.question_text}\n   Correct Answer: ${q.correct_answer}\n   Concept: ${q.explanation || ""}`
+      )
+      .join("\n\n");
+
+    const prompt = `You are an encouraging academic tutor helping a student master concepts they missed on a recent quiz.
+Based on the missed concepts below, generate ${safeCount} fresh, targeted practice Multiple-Choice Questions that reinforce the underlying principles without repeating the exact same question wording.
+
+Missed Questions:
+${summary}
+
+Guidelines:
+1. Provide 4 distinct, plausible choices per question.
+2. 'correctAnswer' MUST match the EXACT string of one of the 4 options.
+3. Write a concise, helpful 'explanation' tailored to correcting common misconceptions.`;
+
+    const response = await ai.models.generateContent({
+      model: geminiModel,
+      contents: prompt,
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: MCQ_RESPONSE_SCHEMA,
+      },
+    });
+
+    const questions = JSON.parse(response.text || "[]");
+    const validation = validateMCQs(questions);
+    if (!validation.valid) {
+      throw new Error(validation.errors.join("; "));
+    }
+    return questions;
+  } catch (error) {
+    console.warn(`[GeminiService] Weak-area practice fallback (${error.message}).`);
+    return generateFallbackMCQs(safeCount, "Medium");
   }
 }

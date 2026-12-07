@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "dev": "node src/server.js",
     "start": "node src/server.js",
     "test-gemini": "node test-gemini.js",
     "test-pdf": "node test-pdf.js",

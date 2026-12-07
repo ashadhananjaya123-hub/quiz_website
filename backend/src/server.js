@@ -4,7 +4,7 @@ import cors from "cors";
 import path from "path";
 import { fileURLToPath } from "url";
 
-import { isSupabaseConfigured } from "./config/supabase.js";
+import { isSupabaseConfigured, verifySupabaseConnectivity } from "./config/supabase.js";
 import authRoutes from "./routes/authRoutes.js";
 import materialRoutes from "./routes/materialRoutes.js";
 import questionRoutes from "./routes/questionRoutes.js";
@@ -15,7 +15,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PORT || 3000;
 
 // Middleware
 app.use(cors());
@@ -65,12 +65,14 @@ app.use((err, req, res, next) => {
 });
 
 // Start Server
-app.listen(PORT, () => {
-  console.log(`\n======================================================`);
-  console.log(`🚀 Quiz Web Server running on: http://localhost:${PORT}`);
-  console.log(`📡 Gemini Model: ${process.env.GEMINI_MODEL || "gemini-3.8-flash"}`);
-  console.log(`🗄️  Supabase Database: ${isSupabaseConfigured ? "Connected" : "Not configured yet"}`);
-  console.log(`======================================================\n`);
+verifySupabaseConnectivity().finally(() => {
+  app.listen(PORT, "0.0.0.0", () => {
+    console.log(`\n======================================================`);
+    console.log(`🚀 Quiz Web Server running on: http://0.0.0.0:${PORT}`);
+    console.log(`📡 Gemini Model: ${process.env.GEMINI_MODEL || "gemini-3.8-flash"}`);
+    console.log(`🗄️  Supabase Database: ${isSupabaseConfigured ? "Connected" : "Local Mode (local-db.json)"}`);
+    console.log(`======================================================\n`);
+  });
 });
 
 export default app;

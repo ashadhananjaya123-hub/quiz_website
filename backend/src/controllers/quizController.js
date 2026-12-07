@@ -6,7 +6,65 @@ import {
   evaluateAttempt,
   shuffleArray,
 } from "../services/quizService.js";
+import { generateWeakAreaPractice } from "../services/geminiService.js";
 import { localStore } from "../services/localStore.js";
+import { parseMaterialMeta } from "./materialController.js";
+
+function enrichQuestionsWithMaterialMeta(questions = [], teacherId = null) {
+  let localMatMap = null;
+  if (!isSupabaseConfigured) {
+    const mats = teacherId
+      ? localStore.query("materials", (m) => m.teacher_id === teacherId).map(parseMaterialMeta)
+      : localStore.get("materials").map(parseMaterialMeta);
+    localMatMap = new Map(mats.map((m) => [m.id, { id: m.id, title: m.title, folder: m.folder || "General" }]));
+  }
+
+  return (questions || []).map((q) => {
+    if (!q) return q;
+    if (!isSupabaseConfigured && localMatMap) {
+      return {
+        ...q,
+        study_materials: q.material_id ? localMatMap.get(q.material_id) || null : null,
+      };
+    }
+    if (q.study_materials && q.study_materials.title) {
+      const parsed = parseMaterialMeta({ id: q.material_id, title: q.study_materials.title });
+      return {
+        ...q,
+        study_materials: {
+          ...q.study_materials,
+          title: parsed.title,
+          folder: parsed.folder,
+        },
+      };
+    }
+    return q;
+  });
+}
+
+function deriveAccessCode(id) {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const src = String(id || Math.random().toString(36).slice(2));
+  let hash = 0;
+  for (let i = 0; i < src.length; i++) {
+    hash = (hash * 31 + src.charCodeAt(i)) >>> 0;
+  }
+  let code = "";
+  for (let i = 0; i < 6; i++) {
+    code += alphabet[(hash + i * 7) % alphabet.length];
+    hash = Math.floor(hash / 3) ^ (i * 17 + 13);
+  }
+  return code;
+}
+
+function generateRandomAccessCode() {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let out = "";
+  for (let i = 0; i < 6; i++) {
+    out += alphabet[Math.floor(Math.random() * alphabet.length)];
+  }
+  return out;
+}
 
 /**
  * Extracts clean user description and quiz metadata (strategy, manual IDs)
@@ -30,6 +88,7 @@ export function parseQuizMeta(quiz) {
     description: cleanDesc,
     selection_strategy: quiz.selection_strategy || meta.selection_strategy || "random",
     manual_question_ids: quiz.manual_question_ids || meta.manual_question_ids || [],
+    access_code: quiz.access_code || meta.access_code || deriveAccessCode(quiz.id),
   };
 }
 
@@ -123,7 +182,8 @@ export async function previewQuiz(req, res) {
       eligible
     );
 
-    const sampleQuestions = sampleIds.map((id) => qMap.get(id)).filter(Boolean);
+    const rawSample = sampleIds.map((id) => qMap.get(id)).filter(Boolean);
+    const sampleQuestions = enrichQuestionsWithMaterialMeta(rawSample, teacherId);
 
     return res.json({
       success: true,
@@ -154,6 +214,7 @@ export async function createQuiz(req, res) {
     selection_strategy = "random",
     manual_question_ids = [],
     eligible_question_ids = [],
+    material_ids,
     is_published = false,
   } = req.body;
 
@@ -212,6 +273,9 @@ export async function createQuiz(req, res) {
 
   if (Array.isArray(eligible_question_ids) && eligible_question_ids.length > 0) {
     eligibleQuestions = eligible_question_ids.map((id) => teacherMap.get(id)).filter(Boolean);
+  } else if (Array.isArray(material_ids) && material_ids.length > 0) {
+    const matSet = new Set(material_ids);
+    eligibleQuestions = teacherApprovedQuestions.filter((q) => matSet.has(q.material_id));
   } else if (selection_strategy === "manual") {
     eligibleQuestions = manualIds.map((id) => teacherMap.get(id)).filter(Boolean);
   } else {
@@ -261,10 +325,12 @@ export async function createQuiz(req, res) {
     });
   }
 
+  const accessCode = generateRandomAccessCode();
   const cleanDescription = (description || "").trim();
   const rawDescription = `<!--quiz-meta:${JSON.stringify({
     selection_strategy,
     manual_question_ids: manualIds,
+    access_code: accessCode,
   })}-->${cleanDescription}`;
 
   try {
@@ -280,6 +346,7 @@ export async function createQuiz(req, res) {
         hard_count: finalHard,
         selection_strategy,
         manual_question_ids: manualIds,
+        access_code: accessCode,
         is_published: Boolean(is_published),
       });
 
@@ -449,7 +516,8 @@ export async function getQuizPool(req, res) {
       const links = localStore.query("quiz_questions", (qq) => qq.quiz_id === id);
       const allQuestions = localStore.get("questions");
       const qMap = new Map(allQuestions.map((q) => [q.id, q]));
-      const questions = links.map((l) => qMap.get(l.question_id)).filter(Boolean);
+      const rawQuestions = links.map((l) => qMap.get(l.question_id)).filter(Boolean);
+      const questions = enrichQuestionsWithMaterialMeta(rawQuestions, teacherId);
 
       return res.json({ success: true, questions });
     }
@@ -473,7 +541,8 @@ export async function getQuizPool(req, res) {
 
     if (pErr) return res.status(500).json({ success: false, message: pErr.message });
 
-    const questions = (poolData || []).map((entry) => entry.questions).filter(Boolean);
+    const rawQuestions = (poolData || []).map((entry) => entry.questions).filter(Boolean);
+    const questions = enrichQuestionsWithMaterialMeta(rawQuestions, teacherId);
     return res.json({ success: true, questions });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
@@ -508,6 +577,7 @@ export async function getStudentQuizzes(req, res) {
             hard: q.hard_count,
           },
           teacherName: "Instructor",
+          accessCode: q.access_code,
           latestAttempt,
         };
       });
@@ -544,6 +614,7 @@ export async function getStudentQuizzes(req, res) {
           hard: q.hard_count,
         },
         teacherName: q.profiles?.full_name || "Instructor",
+        accessCode: q.access_code,
         latestAttempt,
       };
     });
@@ -1108,3 +1179,170 @@ export async function getAttemptResult(req, res) {
     return res.status(500).json({ success: false, message: error.message });
   }
 }
+
+/**
+ * Controller: Join a published quiz by its 6-character access code (Student).
+ */
+export async function joinQuizByCode(req, res) {
+  const code = String(req.body?.code || "").trim().toUpperCase();
+  if (!code || code.length < 4) {
+    return res.status(400).json({ success: false, message: "Please enter a valid quiz access code." });
+  }
+
+  try {
+    let quizzes = [];
+    if (!isSupabaseConfigured) {
+      quizzes = localStore.get("quizzes").filter((q) => q.is_published);
+    } else {
+      const { data, error } = await supabaseAdmin
+        .from("quizzes")
+        .select("*")
+        .eq("is_published", true);
+      if (error) return res.status(500).json({ success: false, message: error.message });
+      quizzes = data || [];
+    }
+
+    const matched = quizzes.map(parseQuizMeta).find((q) => q.access_code.toUpperCase() === code);
+    if (!matched) {
+      return res.status(404).json({
+        success: false,
+        message: `No published quiz found with code "${code}".`,
+      });
+    }
+
+    return res.json({
+      success: true,
+      quiz: {
+        id: matched.id,
+        title: matched.title,
+        durationMinutes: matched.duration_minutes,
+        totalQuestions: matched.total_questions,
+        accessCode: matched.access_code,
+      },
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+}
+
+/**
+ * Controller: Export quiz + linked questions for printable exam sheet / answer key (Teacher).
+ */
+export async function exportQuizForPrint(req, res) {
+  const { id } = req.params;
+  const teacherId = req.profile?.id || "default_teacher";
+
+  try {
+    let quiz = null;
+    let questions = [];
+
+    if (!isSupabaseConfigured) {
+      const raw = localStore.findById("quizzes", id);
+      if (!raw || raw.teacher_id !== teacherId) {
+        return res.status(404).json({ success: false, message: "Quiz not found or unauthorized." });
+      }
+      quiz = parseQuizMeta(raw);
+      const links = localStore.query("quiz_questions", (qq) => qq.quiz_id === id);
+      const qMap = new Map(localStore.get("questions").map((q) => [q.id, q]));
+      questions = links.map((l) => qMap.get(l.question_id)).filter(Boolean);
+    } else {
+      const { data: raw, error: qErr } = await supabaseAdmin
+        .from("quizzes")
+        .select("*")
+        .eq("id", id)
+        .eq("teacher_id", teacherId)
+        .single();
+      if (qErr || !raw) {
+        return res.status(404).json({ success: false, message: "Quiz not found or unauthorized." });
+      }
+      quiz = parseQuizMeta(raw);
+      const { data: poolData } = await supabaseAdmin
+        .from("quiz_questions")
+        .select("question_id, questions:questions(*)")
+        .eq("quiz_id", id);
+      questions = (poolData || []).map((p) => p.questions).filter(Boolean);
+    }
+
+    return res.json({
+      success: true,
+      quiz: {
+        id: quiz.id,
+        title: quiz.title,
+        description: quiz.description,
+        durationMinutes: quiz.duration_minutes,
+        totalQuestions: quiz.total_questions,
+        accessCode: quiz.access_code,
+      },
+      questions,
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+}
+
+/**
+ * Controller: Generate a targeted weak-area practice drill / flashcards from missed questions (Student).
+ */
+export async function generateWeakPractice(req, res) {
+  const studentId = req.profile?.id || "default_student";
+  const { attemptId = null, count = 5 } = req.body || {};
+
+  try {
+    let missedQuestions = [];
+
+    if (!isSupabaseConfigured) {
+      const allQs = localStore.get("questions");
+      const qMap = new Map(allQs.map((q) => [q.id, q]));
+      const studentAttempts = localStore
+        .get("quiz_attempts")
+        .filter((a) => a.student_id === studentId && a.status === "completed");
+
+      const targetAttemptIds = attemptId
+        ? [attemptId]
+        : studentAttempts.slice(-5).map((a) => a.id);
+
+      const answers = localStore
+        .get("student_answers")
+        .filter((sa) => targetAttemptIds.includes(sa.attempt_id) && !sa.is_correct);
+
+      missedQuestions = answers.map((a) => qMap.get(a.question_id)).filter(Boolean);
+    } else {
+      let targetAttemptIds = [];
+      if (attemptId) {
+        targetAttemptIds = [attemptId];
+      } else {
+        const { data: recent } = await supabaseAdmin
+          .from("quiz_attempts")
+          .select("id")
+          .eq("student_id", studentId)
+          .eq("status", "completed")
+          .order("completed_at", { ascending: false })
+          .limit(5);
+        targetAttemptIds = (recent || []).map((a) => a.id);
+      }
+
+      if (targetAttemptIds.length > 0) {
+        const { data: wrongAnswers } = await supabaseAdmin
+          .from("student_answers")
+          .select("question_id, questions:questions(id, question_text, correct_answer, explanation, difficulty)")
+          .in("attempt_id", targetAttemptIds)
+          .eq("is_correct", false);
+        missedQuestions = (wrongAnswers || []).map((w) => w.questions).filter(Boolean);
+      }
+    }
+
+    const practiceQuestions = await generateWeakAreaPractice({
+      missedQuestions,
+      count: Math.min(8, Math.max(3, parseInt(count, 10) || 5)),
+    });
+
+    return res.json({
+      success: true,
+      basedOnMissedCount: missedQuestions.length,
+      practiceQuestions,
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+}
+

@@ -6,6 +6,9 @@ import {
   getQuizPool,
   getTeacherQuizzes,
   getStudentQuizzes,
+  joinQuizByCode,
+  exportQuizForPrint,
+  generateWeakPractice,
   updateQuiz,
   deleteQuiz,
   startQuizAttempt,
@@ -20,11 +23,14 @@ router.post("/preview", requireTeacher, previewQuiz);
 router.post("/", requireTeacher, createQuiz);
 router.get("/teacher", requireTeacher, getTeacherQuizzes);
 router.get("/:id/pool", requireTeacher, getQuizPool);
+router.get("/:id/export", requireTeacher, exportQuizForPrint);
 router.put("/:id", requireTeacher, updateQuiz);
 router.delete("/:id", requireTeacher, deleteQuiz);
 
 // Student routes
 router.get("/student", requireStudent, getStudentQuizzes);
+router.post("/join", requireStudent, joinQuizByCode);
+router.post("/practice-weak-areas", requireStudent, generateWeakPractice);
 router.post("/start", requireStudent, startQuizAttempt);
 router.post("/submit", requireStudent, submitQuizAttempt);
 router.get("/result/:attemptId", requireAuth, getAttemptResult);
