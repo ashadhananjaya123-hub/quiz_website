@@ -1,5 +1,12 @@
 import { supabaseAdmin, isSupabaseConfigured } from "../config/supabase.js";
 import { localStore } from "../services/localStore.js";
+import { generateAnalyticsSQL, normalizeBloomLevel } from "../services/geminiService.js";
+import {
+  validateAndNormalizeAnalyticsSql,
+  executeLocalAnalyticsSql,
+  buildLocalAnalyticsViews,
+} from "../services/sqlAnalyticsService.js";
+import { getUserDailyAiUsage } from "../services/aiGuardService.js";
 
 function sanitizeCsvCell(val) {
   let str = String(val ?? "");
@@ -589,3 +596,336 @@ export async function getStudentAnalytics(req, res) {
     return res.status(500).json({ success: false, message: error.message });
   }
 }
+
+function classifyItemHealth(timesAnswered, pVal, dVal) {
+  if (!timesAnswered || timesAnswered < 1) return "No Attempts";
+  if (dVal !== null && dVal !== undefined && dVal < 0.15) return "Weak Discrimination";
+  if (pVal !== null && pVal !== undefined && pVal < 0.3) return "Too Hard";
+  if (pVal !== null && pVal !== undefined && pVal > 0.88) return "Too Easy";
+  return "Healthy";
+}
+
+function hasUnsafeSqlInjectionIntent(text) {
+  const s = String(text || "");
+  if (s.includes(";")) return true;
+  if (/--|\/\*/.test(s)) return true;
+  if (/\b(drop\s+table|delete\s+from|insert\s+into|truncate\s+table|alter\s+table|update\s+\w+\s+set|union\s+select|information_schema|pg_catalog|pg_sleep|grant\s+|revoke\s+)\b/i.test(s)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Controller: NL-to-SQL Analytics ("Ask your data", Teacher Only).
+ * POST /api/analytics/ask { question }
+ */
+export async function askAnalyticsData(req, res) {
+  const teacherId = req.profile?.id || "default_teacher";
+  const question = String(req.body?.question || "").trim();
+
+  if (!question) {
+    return res.status(400).json({
+      success: false,
+      message: "Please provide a natural-language analytics question.",
+    });
+  }
+
+  if (hasUnsafeSqlInjectionIntent(question)) {
+    return res.status(400).json({
+      success: false,
+      message: "Rejected: only safe read-only analytics questions targeting SELECT views are permitted.",
+    });
+  }
+
+  try {
+    const aiResult = await generateAnalyticsSQL(question, { userId: teacherId });
+    const generatedSql = aiResult.data?.sql || "";
+    const explanation = aiResult.data?.explanation || "";
+
+    const validation = validateAndNormalizeAnalyticsSql(generatedSql);
+    if (!validation.valid) {
+      return res.status(400).json({
+        success: false,
+        message: `SQL guardrail rejected query: ${validation.error}`,
+        sql: generatedSql,
+      });
+    }
+
+    let rows = [];
+    if (!isSupabaseConfigured) {
+      rows = executeLocalAnalyticsSql(validation.sql, teacherId);
+    } else {
+      const { data: rpcRows, error } = await supabaseAdmin.rpc("exec_readonly_analytics_sql", {
+        sql_query: validation.sql,
+        p_teacher_id: teacherId,
+      });
+
+      if (error) {
+        return res.status(400).json({
+          success: false,
+          message: `Read-only SQL execution error: ${error.message}`,
+          sql: validation.sql,
+        });
+      }
+      rows = Array.isArray(rpcRows) ? rpcRows : [];
+    }
+
+    return res.json({
+      success: true,
+      question,
+      sql: validation.sql,
+      explanation,
+      rows,
+      rowCount: rows.length,
+      cached: Boolean(aiResult.cached),
+      quota: aiResult.quota,
+    });
+  } catch (error) {
+    const status = error.status === 429 ? 429 : 500;
+    return res.status(status).json({
+      success: false,
+      message: error.message || "Failed to evaluate analytics question.",
+      quota: error.quota,
+    });
+  }
+}
+
+/**
+ * Controller: Item Analysis (Difficulty Index p & Discrimination Index D per question).
+ * GET /api/analytics/item-analysis?quizId=...
+ */
+export async function getItemAnalysis(req, res) {
+  const teacherId = req.profile?.id || "default_teacher";
+  const { quizId } = req.query;
+
+  try {
+    let items = [];
+
+    if (!isSupabaseConfigured) {
+      const { v_question_stats } = buildLocalAnalyticsViews(teacherId);
+      let allowedQIds = null;
+      if (quizId && quizId !== "all") {
+        const qq = localStore.get("quiz_questions").filter((row) => row.quiz_id === quizId);
+        allowedQIds = new Set(qq.map((row) => row.question_id));
+      }
+
+      const rawQs = localStore.get("questions").filter((q) => q.teacher_id === teacherId);
+      const qMap = new Map(rawQs.map((q) => [q.id, q]));
+
+      items = v_question_stats
+        .filter((row) => !allowedQIds || allowedQIds.has(row.question_id))
+        .map((row) => {
+          const orig = qMap.get(row.question_id);
+          return {
+            questionId: row.question_id,
+            questionText: row.question_text,
+            difficulty: row.difficulty,
+            bloomLevel: row.bloom_level || normalizeBloomLevel(null, row.difficulty),
+            status: row.status,
+            topics: row._topicList || [],
+            options: orig?.options || [],
+            correctAnswer: orig?.correct_answer || "",
+            explanation: orig?.explanation || "",
+            timesAnswered: row.times_answered,
+            correctCount: row.correct_count,
+            difficultyIndex: row.difficulty_index,
+            discriminationIndex: row.discrimination_index,
+            healthFlag: classifyItemHealth(row.times_answered, row.difficulty_index, row.discrimination_index),
+          };
+        })
+        .sort((a, b) => b.timesAnswered - a.timesAnswered || (a.discriminationIndex ?? 99) - (b.discriminationIndex ?? 99));
+    } else {
+      let allowedQIds = null;
+      if (quizId && quizId !== "all") {
+        const { data: qqRows } = await supabaseAdmin
+          .from("quiz_questions")
+          .select("question_id")
+          .eq("quiz_id", quizId);
+        allowedQIds = new Set((qqRows || []).map((r) => r.question_id));
+      }
+
+      const { data: viewRows, error } = await supabaseAdmin
+        .from("v_question_stats")
+        .select("*")
+        .eq("teacher_id", teacherId)
+        .order("times_answered", { ascending: false });
+
+      if (error) {
+        return res.status(500).json({ success: false, message: error.message });
+      }
+
+      const filtered = (viewRows || []).filter((r) => !allowedQIds || allowedQIds.has(r.question_id));
+      items = filtered.map((row) => ({
+        questionId: row.question_id,
+        questionText: row.question_text,
+        difficulty: row.difficulty,
+        bloomLevel: row.bloom_level || normalizeBloomLevel(null, row.difficulty),
+        status: row.status,
+        topics: row.topics ? String(row.topics).split(",").map((s) => s.trim()).filter(Boolean) : [],
+        timesAnswered: row.times_answered || 0,
+        correctCount: row.correct_count || 0,
+        difficultyIndex: row.difficulty_index,
+        discriminationIndex: row.discrimination_index,
+        healthFlag: classifyItemHealth(row.times_answered, row.difficulty_index, row.discrimination_index),
+      }));
+    }
+
+    return res.json({
+      success: true,
+      items,
+      total: items.length,
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+}
+
+/**
+ * Controller: Topic-wise Analytics (normalized topics + Bloom breakdown).
+ * GET /api/analytics/topics
+ */
+export async function getTopicAnalytics(req, res) {
+  const teacherId = req.profile?.id || "default_teacher";
+
+  try {
+    let topicRows = [];
+    const bloomCounts = {
+      Remember: 0,
+      Understand: 0,
+      Apply: 0,
+      Analyze: 0,
+      Evaluate: 0,
+      Create: 0,
+    };
+
+    if (!isSupabaseConfigured) {
+      const { v_question_stats } = buildLocalAnalyticsViews(teacherId);
+      const topics = localStore.get("topics").filter((t) => t.teacher_id === teacherId);
+      const qStatsMap = new Map(v_question_stats.map((r) => [r.question_id, r]));
+      const links = localStore.get("question_topics");
+
+      for (const row of v_question_stats) {
+        const b = normalizeBloomLevel(row.bloom_level, row.difficulty);
+        bloomCounts[b] = (bloomCounts[b] || 0) + 1;
+      }
+
+      const aggByTopicId = new Map();
+      for (const t of topics) {
+        aggByTopicId.set(t.id, {
+          topicId: t.id,
+          topicName: t.name,
+          slug: t.slug,
+          questionCount: 0,
+          approvedCount: 0,
+          timesAnswered: 0,
+          correctCount: 0,
+          pSum: 0,
+          pCount: 0,
+        });
+      }
+
+      for (const link of links) {
+        const qStat = qStatsMap.get(link.question_id);
+        const entry = aggByTopicId.get(link.topic_id);
+        if (!qStat || !entry) continue;
+        entry.questionCount += 1;
+        if (qStat.status === "approved") entry.approvedCount += 1;
+        entry.timesAnswered += qStat.times_answered || 0;
+        entry.correctCount += qStat.correct_count || 0;
+        if (qStat.difficulty_index !== null && qStat.difficulty_index !== undefined) {
+          entry.pSum += Number(qStat.difficulty_index);
+          entry.pCount += 1;
+        }
+      }
+
+      topicRows = Array.from(aggByTopicId.values())
+        .map((e) => ({
+          topicId: e.topicId,
+          topicName: e.topicName,
+          slug: e.slug,
+          questionCount: e.questionCount,
+          approvedCount: e.approvedCount,
+          timesAnswered: e.timesAnswered,
+          correctCount: e.correctCount,
+          accuracyPercentage: e.timesAnswered > 0 ? Math.round((e.correctCount / e.timesAnswered) * 100) : null,
+          avgDifficultyIndex: e.pCount > 0 ? Number((e.pSum / e.pCount).toFixed(3)) : null,
+        }))
+        .filter((t) => t.questionCount > 0)
+        .sort((a, b) => b.questionCount - a.questionCount || a.topicName.localeCompare(b.topicName));
+    } else {
+      const { data: qStats } = await supabaseAdmin
+        .from("v_question_stats")
+        .select("question_id, status, difficulty, bloom_level, times_answered, correct_count, difficulty_index")
+        .eq("teacher_id", teacherId);
+
+      const qMap = new Map((qStats || []).map((q) => [q.question_id, q]));
+      for (const q of qStats || []) {
+        const b = normalizeBloomLevel(q.bloom_level, q.difficulty);
+        bloomCounts[b] = (bloomCounts[b] || 0) + 1;
+      }
+
+      const { data: topics } = await supabaseAdmin
+        .from("topics")
+        .select("id, name, slug, question_topics(question_id)")
+        .eq("teacher_id", teacherId);
+
+      topicRows = (topics || [])
+        .map((t) => {
+          let questionCount = 0;
+          let approvedCount = 0;
+          let timesAnswered = 0;
+          let correctCount = 0;
+          let pSum = 0;
+          let pCount = 0;
+          for (const link of t.question_topics || []) {
+            const qStat = qMap.get(link.question_id);
+            if (!qStat) continue;
+            questionCount += 1;
+            if (qStat.status === "approved") approvedCount += 1;
+            timesAnswered += qStat.times_answered || 0;
+            correctCount += qStat.correct_count || 0;
+            if (qStat.difficulty_index !== null && qStat.difficulty_index !== undefined) {
+              pSum += Number(qStat.difficulty_index);
+              pCount += 1;
+            }
+          }
+          return {
+            topicId: t.id,
+            topicName: t.name,
+            slug: t.slug,
+            questionCount,
+            approvedCount,
+            timesAnswered,
+            correctCount,
+            accuracyPercentage: timesAnswered > 0 ? Math.round((correctCount / timesAnswered) * 100) : null,
+            avgDifficultyIndex: pCount > 0 ? Number((pSum / pCount).toFixed(3)) : null,
+          };
+        })
+        .filter((t) => t.questionCount > 0)
+        .sort((a, b) => b.questionCount - a.questionCount || a.topicName.localeCompare(b.topicName));
+    }
+
+    return res.json({
+      success: true,
+      topics: topicRows,
+      bloomBreakdown: bloomCounts,
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+}
+
+/**
+ * Controller: Current user's daily AI call counter & limit.
+ * GET /api/analytics/ai-usage
+ */
+export async function getAiUsageStats(req, res) {
+  const userId = req.profile?.id || "default_teacher";
+  try {
+    const quota = await getUserDailyAiUsage(userId);
+    return res.json({ success: true, quota });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+}
+

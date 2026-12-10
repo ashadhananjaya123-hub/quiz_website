@@ -7,7 +7,8 @@ import {
 } from "@google/genai";
 
 const apiKey = process.env.GEMINI_API_KEY;
-export const geminiModel = process.env.GEMINI_MODEL || "gemini-4-hydrogen";
+export const geminiModel = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+export const geminiEmbeddingModel = process.env.GEMINI_EMBEDDING_MODEL || "gemini-embedding-2";
 
 if (!apiKey) {
   console.warn("⚠️ Warning: GEMINI_API_KEY is missing from environment variables.");

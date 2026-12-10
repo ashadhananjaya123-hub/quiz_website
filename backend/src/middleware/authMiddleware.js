@@ -22,6 +22,12 @@ export async function requireAuth(req, res, next) {
 
     // In local development mode when Supabase is not configured yet
     if (!isSupabaseConfigured) {
+      if (!token && !req.headers["x-dev-role"]) {
+        return res.status(401).json({
+          success: false,
+          message: "Authentication required. Missing Bearer token.",
+        });
+      }
       const devRole = req.headers["x-dev-role"] || (token?.includes("student") ? "student" : "teacher");
       const defaultId = devRole === "student" ? "00000000-0000-0000-0000-000000000002" : "00000000-0000-0000-0000-000000000001";
       const devUserId = req.headers["x-dev-user-id"] || defaultId;

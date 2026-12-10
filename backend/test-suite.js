@@ -2,9 +2,12 @@
 // Testing all 9 scenarios from the Master Development Prompt
 
 import dotenv from "dotenv";
+import { validateAndNormalizeAnalyticsSql } from "./src/services/sqlAnalyticsService.js";
+import { consumeAiQuota, getUserDailyAiUsage } from "./src/services/aiGuardService.js";
+
 dotenv.config();
 
-const API_BASE = "http://localhost:5000";
+const API_BASE = process.env.TEST_API_BASE || "http://127.0.0.1:3000";
 
 let teacherToken = null;
 let studentToken = null;
@@ -17,6 +20,7 @@ let manualQuizId = null;
 let randomQuizId = null;
 let hybridQuizId = null;
 let studentAttemptId = null;
+let taggedQuestionId = null;
 
 const results = [];
 
@@ -38,38 +42,47 @@ async function runScenario(name, fn) {
   }
 }
 
+async function authenticateRole(role) {
+  const envPass = process.env.TEST_DEMO_PASSWORD;
+  if (envPass) {
+    const res = await fetch(`${API_BASE}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: `${role}@college.edu`, password: envPass }),
+    });
+    const data = await res.json();
+    if (data.success && data.token) return data;
+  }
+
+  const qaRes = await fetch(`${API_BASE}/api/auth/quick-access`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ role }),
+  });
+  return qaRes.json();
+}
+
 async function main() {
   console.log("=================================================");
   console.log("🚀 STARTING E2E TEST SUITE FOR AI QUIZ SYSTEM");
+  console.log(`🎯 Target API: ${API_BASE}`);
   console.log("=================================================");
 
   // STEP 0: Authentication
   await runScenario("STEP 0: User Authentication & Token Acquisition", async () => {
-    // 1. Teacher login
-    const tRes = await fetch(`${API_BASE}/api/auth/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: "teacher@college.edu", password: "Password123!" }),
-    });
-    const tData = await tRes.json();
-    assert(tData.success, `Teacher login failed: ${tData.message}`);
+    const tData = await authenticateRole("teacher");
+    assert(tData.success, `Teacher auth failed: ${tData.message}`);
     assert(tData.token, "No teacher token returned");
     teacherToken = tData.token;
     teacherProfile = tData.profile;
-    console.log(`   Teacher logged in: ${teacherProfile.email} (${teacherProfile.role})`);
+    console.log(`   Teacher authenticated: ${teacherProfile.email} (${teacherProfile.role})`);
 
-    // 2. Student login
-    const sRes = await fetch(`${API_BASE}/api/auth/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: "student@college.edu", password: "Password123!" }),
-    });
-    const sData = await sRes.json();
-    assert(sData.success, `Student login failed: ${sData.message}`);
+    const sData = await authenticateRole("student");
+    assert(sData.success, `Student auth failed: ${sData.message}`);
     assert(sData.token, "No student token returned");
     studentToken = sData.token;
     studentProfile = sData.profile;
-    console.log(`   Student logged in: ${studentProfile.email} (${studentProfile.role})`);
+    console.log(`   Student authenticated: ${studentProfile.email} (${studentProfile.role})`);
   });
 
   // TEST 1: PDF Upload & Immediate AI Question Generation
@@ -625,6 +638,292 @@ startxref
     const unauthReq = await fetch(`${API_BASE}/api/questions`);
     assert(unauthReq.status === 401, `Expected 401 Unauthorized without token, got ${unauthReq.status}`);
     console.log("   Authentication Barrier Verified: Unauthenticated requests return 401");
+  });
+
+  // TEST 10: Normalized Topic Tagging, Bloom Level & Topic Analytics
+  await runScenario("TEST 10: Normalized Topic Tagging, Bloom Level & Topic Analytics", async () => {
+    const uniqueStem = `Which isolation phenomenon prevents dirty reads while still permitting non-repeatable reads in SQL? [${Date.now()}]`;
+    const createRes = await fetch(`${API_BASE}/api/questions`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${teacherToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        question_text: uniqueStem,
+        options: ["Read Committed", "Read Uncommitted", "Serializable", "Snapshot Isolation"],
+        correct_answer: "Read Committed",
+        difficulty: "Medium",
+        bloom_level: "Analyze",
+        topics: ["ACID Transactions", "Concurrency Control"],
+        explanation: "Read Committed avoids dirty reads by reading only committed rows, though repeated reads can still vary.",
+        status: "approved",
+      }),
+    });
+    const createData = await createRes.json();
+    assert(createRes.status === 201 && createData.success, `Manual tagged creation failed: ${createData.message}`);
+    assert(createData.question.bloom_level === "Analyze", `Expected bloom_level 'Analyze', got ${createData.question.bloom_level}`);
+    assert(
+      Array.isArray(createData.question.topics) && createData.question.topics.includes("ACID Transactions"),
+      "Normalized topic 'ACID Transactions' missing on created question"
+    );
+    assert(createData.question.embedding === undefined, "Raw embedding vector must be stripped from API output");
+    taggedQuestionId = createData.question.id;
+
+    // Filter Question Bank by topic & bloom
+    const filterRes = await fetch(
+      `${API_BASE}/api/questions?topic=${encodeURIComponent("ACID Transactions")}&bloom=Analyze`,
+      { headers: { Authorization: `Bearer ${teacherToken}` } }
+    );
+    const filterData = await filterRes.json();
+    assert(filterData.success, "Topic + Bloom filter query failed");
+    assert(
+      filterData.questions.some((q) => q.id === taggedQuestionId),
+      "Tagged question not returned by ?topic & ?bloom filters"
+    );
+
+    // Topics summary + Topic analytics
+    const topicsRes = await fetch(`${API_BASE}/api/questions/topics`, {
+      headers: { Authorization: `Bearer ${teacherToken}` },
+    });
+    const topicsData = await topicsRes.json();
+    assert(topicsData.success && Array.isArray(topicsData.topics), "GET /api/questions/topics failed");
+    assert(
+      topicsData.topics.some((t) => t.name === "ACID Transactions"),
+      "Normalized topic list missing ACID Transactions"
+    );
+
+    const analyticsRes = await fetch(`${API_BASE}/api/analytics/topics`, {
+      headers: { Authorization: `Bearer ${teacherToken}` },
+    });
+    const analyticsData = await analyticsRes.json();
+    assert(analyticsData.success, "GET /api/analytics/topics failed");
+    assert(analyticsData.bloomBreakdown && analyticsData.bloomBreakdown.Analyze >= 1, "Bloom breakdown missing Analyze count");
+    console.log(`   Verified normalized topics, Bloom filter, and topic analytics (${topicsData.topics.length} topics)`);
+  });
+
+  // TEST 11: pgvector Cosine Duplicate Detection (> 0.85) & Semantic Search
+  await runScenario("TEST 11: Embedding Duplicate Detection (> 0.85) & Similar Search", async () => {
+    assert(taggedQuestionId, "Need baseline tagged question for similarity test");
+    const dupStem = "Which isolation phenomenon prevents dirty reads while still permitting non-repeatable reads in SQL databases?";
+    const dupRes = await fetch(`${API_BASE}/api/questions`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${teacherToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        question_text: dupStem,
+        options: ["Read Committed", "Read Uncommitted", "Serializable", "Repeatable Read"],
+        correct_answer: "Read Committed",
+        difficulty: "Medium",
+        bloom_level: "Analyze",
+        topics: ["ACID Transactions"],
+        explanation: "Read Committed prevents dirty reads.",
+        status: "pending",
+      }),
+    });
+    const dupData = await dupRes.json();
+    assert(dupData.success, `Near-duplicate creation failed: ${dupData.message}`);
+    assert(
+      dupData.isPotentialDuplicate === true || Number(dupData.question?.max_similarity || 0) > 0.85,
+      `Expected > 0.85 similarity duplicate flag, got max_similarity=${dupData.question?.max_similarity}`
+    );
+
+    // Clean up synthetic duplicate after verifying search
+    const simRes = await fetch(`${API_BASE}/api/questions/similar`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${teacherToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ query: "dirty reads non-repeatable reads isolation level", threshold: 0.25, limit: 5 }),
+    });
+    const simData = await simRes.json();
+    assert(simData.success && Array.isArray(simData.matches), "POST /api/questions/similar failed");
+    assert(simData.matches.length > 0, "Expected at least 1 semantic similarity match");
+
+    const scanRes = await fetch(`${API_BASE}/api/questions/duplicates`, {
+      headers: { Authorization: `Bearer ${teacherToken}` },
+    });
+    const scanData = await scanRes.json();
+    assert(scanData.success && scanData.threshold === 0.85, "Duplicate scanner threshold check failed");
+
+    if (dupData.question?.id) {
+      await fetch(`${API_BASE}/api/questions/${dupData.question.id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${teacherToken}` },
+      });
+    }
+    console.log(`   Flagged cosine > 0.85 duplicate and found ${simData.matches.length} semantic matches`);
+  });
+
+  // TEST 12: Psychometric Item Analysis & Teacher-Approved Question Improvement
+  await runScenario("TEST 12: Item Analysis (p & D) & Teacher-Approved Distractor Improvement", async () => {
+    const itemRes = await fetch(`${API_BASE}/api/analytics/item-analysis`, {
+      headers: { Authorization: `Bearer ${teacherToken}` },
+    });
+    const itemData = await itemRes.json();
+    assert(itemData.success && Array.isArray(itemData.items), "GET /api/analytics/item-analysis failed");
+    assert(itemData.items.length > 0, "Expected items in item analysis output");
+    const answeredItem = itemData.items.find((i) => i.timesAnswered > 0) || itemData.items[0];
+    assert("difficultyIndex" in answeredItem && "discriminationIndex" in answeredItem, "Missing p or D fields");
+
+    // Request AI distractor improvement preview (must NOT overwrite DB before approval)
+    const targetId = taggedQuestionId || answeredItem.questionId;
+    const beforeRes = await fetch(`${API_BASE}/api/questions?status=all&limit=200`, {
+      headers: { Authorization: `Bearer ${teacherToken}` },
+    });
+    const beforeData = await beforeRes.json();
+    const beforeQuestion = beforeData.questions.find((q) => q.id === targetId);
+
+    const impRes = await fetch(`${API_BASE}/api/questions/${targetId}/improve`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${teacherToken}`,
+        "Content-Type": "application/json",
+      },
+    });
+    const impData = await impRes.json();
+    assert(impData.success && impData.suggestion, `Improve preview failed: ${impData.message}`);
+    assert(Array.isArray(impData.suggestion.options) && impData.suggestion.options.length === 4, "Improved suggestion must have 4 options");
+
+    const afterPreviewRes = await fetch(`${API_BASE}/api/questions?status=all&limit=200`, {
+      headers: { Authorization: `Bearer ${teacherToken}` },
+    });
+    const afterPreviewData = await afterPreviewRes.json();
+    const unchangedQuestion = afterPreviewData.questions.find((q) => q.id === targetId);
+    assert(
+      unchangedQuestion.question_text === beforeQuestion.question_text,
+      "Question must NOT auto-save before explicit teacher approval"
+    );
+
+    // Teacher explicitly approves and saves improvement via PUT
+    const approveRes = await fetch(`${API_BASE}/api/questions/${targetId}`, {
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${teacherToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        question_text: impData.suggestion.question,
+        options: impData.suggestion.options,
+        correct_answer: impData.suggestion.correctAnswer,
+        bloom_level: impData.suggestion.bloomLevel,
+        explanation: impData.suggestion.explanation,
+      }),
+    });
+    const approveData = await approveRes.json();
+    assert(approveData.success, `Approving improved question failed: ${approveData.message}`);
+    console.log(`   Verified item analysis (answered=${answeredItem.timesAnswered}, p=${answeredItem.difficultyIndex}) and teacher-gated distractor rewrite`);
+  });
+
+  // TEST 13: NL-to-SQL Analytics & SQL Safety Guardrails
+  await runScenario("TEST 13: NL-to-SQL Analytics (Teacher Only) & SQL Injection Guardrails", async () => {
+    // 1. Valid NL analytics question
+    const askRes = await fetch(`${API_BASE}/api/analytics/ask`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${teacherToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ question: "Show the hardest questions ordered by difficulty index" }),
+    });
+    const askData = await askRes.json();
+    assert(askRes.ok && askData.success, `NL-to-SQL ask failed: ${askData.message}`);
+    assert(typeof askData.sql === "string" && askData.sql.toUpperCase().startsWith("SELECT"), "Generated SQL must be SELECT");
+    assert(/LIMIT\s+\d+/i.test(askData.sql), "Generated SQL must include LIMIT <= 100");
+    assert(Array.isArray(askData.rows), "NL-to-SQL rows must be an array");
+
+    // 2. Reject unsafe DML/DDL/multi-statement prompt -> 400
+    const badRes = await fetch(`${API_BASE}/api/analytics/ask`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${teacherToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ question: "DROP TABLE questions; SELECT * FROM profiles" }),
+    });
+    assert(badRes.status === 400, `Expected HTTP 400 for unsafe SQL prompt, got ${badRes.status}`);
+
+    // 3. Student role forbidden -> 403
+    const studentRes = await fetch(`${API_BASE}/api/analytics/ask`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${studentToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ question: "Show student scores" }),
+    });
+    assert(studentRes.status === 403, `Expected HTTP 403 for student NL-to-SQL call, got ${studentRes.status}`);
+
+    // 4. Direct unit checks on SQL guardrail validator
+    assert(!validateAndNormalizeAnalyticsSql("DELETE FROM v_question_stats").valid, "Must reject DELETE");
+    assert(!validateAndNormalizeAnalyticsSql("SELECT * FROM v_question_stats; DROP TABLE quizzes").valid, "Must reject semicolons");
+    assert(!validateAndNormalizeAnalyticsSql("SELECT * FROM profiles LIMIT 10").valid, "Must reject non-whitelisted tables");
+    assert(!validateAndNormalizeAnalyticsSql("SELECT * FROM v_question_stats -- comment").valid, "Must reject SQL comments");
+    const capped = validateAndNormalizeAnalyticsSql("SELECT question_id, difficulty_index FROM v_question_stats LIMIT 5000");
+    assert(capped.valid && capped.sql.endsWith("LIMIT 100"), `Expected LIMIT capped at 100, got: ${capped.sql}`);
+    console.log("   NL-to-SQL execution, role gating (403), and single-SELECT view guardrails verified");
+  });
+
+  // TEST 14: AI Response DB Caching & Per-User Daily AI Call Limit
+  await runScenario("TEST 14: AI Output DB Caching & Per-User Daily Quota Enforcement", async () => {
+    const queryText = `Show quiz pass rates for analytics audit [${Date.now()}]`;
+
+    const firstRes = await fetch(`${API_BASE}/api/analytics/ask`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${teacherToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ question: queryText }),
+    });
+    const firstData = await firstRes.json();
+    assert(firstData.success, `First AI ask failed: ${firstData.message}`);
+
+    const usageAfterFirst = firstData.quota?.used;
+    const secondRes = await fetch(`${API_BASE}/api/analytics/ask`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${teacherToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ question: queryText }),
+    });
+    const secondData = await secondRes.json();
+    assert(secondData.success, "Cached AI ask failed");
+    assert(secondData.cached === true, "Expected cached: true on identical repeat AI prompt");
+    if (typeof usageAfterFirst === "number" && typeof secondData.quota?.used === "number") {
+      assert(secondData.quota.used === usageAfterFirst, "Cache hit must not consume daily AI quota");
+    }
+
+    const usageHttpRes = await fetch(`${API_BASE}/api/analytics/ai-usage`, {
+      headers: { Authorization: `Bearer ${teacherToken}` },
+    });
+    const usageHttpData = await usageHttpRes.json();
+    assert(usageHttpData.success && usageHttpData.quota, "GET /api/analytics/ai-usage failed");
+    assert(typeof usageHttpData.quota.used === "number" && usageHttpData.quota.limit > 0, "Invalid quota object");
+
+    if (!process.env.SUPABASE_URL) {
+      // Verify daily AI quota limit enforcement using isolated synthetic test user ID in Local Mode
+      const syntheticUserId = `quota_test_${Date.now()}`;
+      const q1 = await consumeAiQuota(syntheticUserId, 2);
+      const q2 = await consumeAiQuota(syntheticUserId, 2);
+      assert(q1.used === 1 && q2.used === 2 && q2.remaining === 0, "Quota counter did not track calls accurately");
+
+      let limitHit = false;
+      try {
+        await consumeAiQuota(syntheticUserId, 2);
+      } catch (err) {
+        limitHit = err.status === 429;
+      }
+      assert(limitHit, "Expected HTTP 429 error when daily AI quota limit is reached");
+
+      const usageCheck = await getUserDailyAiUsage(syntheticUserId, 2);
+      assert(usageCheck.used === 2 && usageCheck.remaining === 0, "getUserDailyAiUsage mismatch");
+    }
+    console.log("   Verified DB AI cache reuse and per-user daily AI limit (HTTP 429)");
   });
 
   // SUMMARY

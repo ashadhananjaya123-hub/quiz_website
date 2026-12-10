@@ -5,6 +5,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 
 import { isSupabaseConfigured, verifySupabaseConnectivity } from "./config/supabase.js";
+import { geminiModel } from "./config/gemini.js";
 import authRoutes from "./routes/authRoutes.js";
 import materialRoutes from "./routes/materialRoutes.js";
 import questionRoutes from "./routes/questionRoutes.js";
@@ -33,7 +34,7 @@ app.get("/api/health", (req, res) => {
     app: "AI-Based Quiz Generation & Management System",
     gemini: {
       configured: Boolean(process.env.GEMINI_API_KEY),
-      model: process.env.GEMINI_MODEL || "gemini-3.8-flash",
+      model: geminiModel,
     },
     supabase: {
       configured: isSupabaseConfigured,
@@ -69,7 +70,7 @@ verifySupabaseConnectivity().finally(() => {
   app.listen(PORT, "0.0.0.0", () => {
     console.log(`\n======================================================`);
     console.log(`🚀 Quiz Web Server running on: http://0.0.0.0:${PORT}`);
-    console.log(`📡 Gemini Model: ${process.env.GEMINI_MODEL || "gemini-3.8-flash"}`);
+    console.log(`📡 Gemini Model: ${geminiModel}`);
     console.log(`🗄️  Supabase Database: ${isSupabaseConfigured ? "Connected" : "Local Mode (local-db.json)"}`);
     console.log(`======================================================\n`);
   });

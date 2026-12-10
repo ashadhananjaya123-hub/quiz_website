@@ -17,6 +17,10 @@ function getDefaultData() {
     folders: [],
     materials: [],
     questions: [],
+    topics: [],
+    question_topics: [],
+    ai_cache: [],
+    ai_daily_usage: [],
     quizzes: [],
     quiz_questions: [],
     quiz_attempts: [],
@@ -34,6 +38,10 @@ function loadData() {
         folders: parsed.folders || [],
         materials: parsed.materials || [],
         questions: parsed.questions || [],
+        topics: parsed.topics || [],
+        question_topics: parsed.question_topics || [],
+        ai_cache: parsed.ai_cache || [],
+        ai_daily_usage: parsed.ai_daily_usage || [],
         quizzes: parsed.quizzes || [],
         quiz_questions: parsed.quiz_questions || [],
         quiz_attempts: parsed.quiz_attempts || [],
@@ -60,6 +68,13 @@ export const localStore = {
   get(collection) {
     db = loadData();
     return db[collection] || [];
+  },
+
+  setCollection(collection, items) {
+    db = loadData();
+    db[collection] = Array.isArray(items) ? items : [];
+    saveData(db);
+    return db[collection];
   },
 
   insert(collection, item) {

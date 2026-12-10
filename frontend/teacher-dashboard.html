@@ -426,14 +426,31 @@
                   <option value="Hard">Hard</option>
                 </select>
 
-                <select id="filter-folder" class="form-select" style="width: 160px;">
+                <select id="filter-folder" class="form-select" style="width: 150px;">
                   <option value="all">All Folders</option>
                 </select>
 
-                <select id="filter-material" class="form-select" style="min-width: 150px; max-width: 210px;">
+                <select id="filter-material" class="form-select" style="min-width: 145px; max-width: 200px;">
                   <option value="all">All Files</option>
                 </select>
 
+                <select id="filter-topic" class="form-select" style="width: 155px;">
+                  <option value="all">All Topics</option>
+                </select>
+
+                <select id="filter-bloom" class="form-select" style="width: 145px;">
+                  <option value="all">All Bloom</option>
+                  <option value="Remember">Remember</option>
+                  <option value="Understand">Understand</option>
+                  <option value="Apply">Apply</option>
+                  <option value="Analyze">Analyze</option>
+                  <option value="Evaluate">Evaluate</option>
+                  <option value="Create">Create</option>
+                </select>
+
+                <button type="button" class="btn btn-secondary" onclick="openSimilarSearchModal()">
+                  Find Similar
+                </button>
                 <button type="button" class="btn btn-secondary" onclick="openDuplicatesModal()">
                   Scan Duplicates
                 </button>
@@ -815,10 +832,51 @@
              SECTION 5: ANALYTICS & GRADEBOOK EXPORT
              ========================================== -->
         <section id="analytics-section" class="tab-section" style="display: none;">
+          <!-- NL-TO-SQL: ASK YOUR DATA -->
+          <div class="card" id="ask-data-card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Ask Your Data (Read-Only NL-to-SQL)</div>
+                <div class="card-subtitle">Query quiz results, question difficulty, and student scores in plain English via whitelisted views</div>
+              </div>
+              <div class="ai-quota-readout" id="ask-ai-quota">Daily AI calls: -- / --</div>
+            </div>
+
+            <form id="ask-data-form" class="ask-data-bar">
+              <input
+                type="text"
+                id="ask-data-input"
+                class="form-input"
+                style="flex: 1; min-width: 260px;"
+                placeholder="e.g. Which questions have the lowest difficulty index or weak discrimination?"
+                required
+              />
+              <button type="submit" class="btn btn-primary" id="ask-data-submit-btn">Run Query</button>
+            </form>
+
+            <div class="ask-samples-row">
+              <span style="font-size: 12px; color: var(--text-muted); font-weight: 600;">Examples:</span>
+              <button type="button" class="ask-sample-btn" onclick="runSampleAskQuery('Show the hardest questions ordered by difficulty index')">Hardest questions</button>
+              <button type="button" class="ask-sample-btn" onclick="runSampleAskQuery('Show student scores ordered by highest percentage')">Student leaderboard</button>
+              <button type="button" class="ask-sample-btn" onclick="runSampleAskQuery('Show quiz completion count, average score, and pass rate')">Quiz pass rates</button>
+              <button type="button" class="ask-sample-btn" onclick="runSampleAskQuery('Group questions by Bloom taxonomy level')">Bloom breakdown</button>
+            </div>
+
+            <div id="ask-sql-wrapper" style="display: none;">
+              <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 14px; gap: 10px; flex-wrap: wrap;">
+                <span style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted);">Generated Read-Only SELECT Query</span>
+                <span id="ask-query-meta" style="font-size: 12px; color: var(--text-muted);"></span>
+              </div>
+              <pre class="sql-preview-box"><code id="ask-sql-output"></code></pre>
+            </div>
+
+            <div id="ask-results-container" style="margin-top: 14px;"></div>
+          </div>
+
           <div class="card">
             <div class="card-header">
               <div>
-                <div class="card-title">Gradebook Export & Quiz Filter</div>
+                <div class="card-title">Gradebook Export &amp; Quiz Filter</div>
                 <div class="card-subtitle">Download student submission scores as a CSV spreadsheet or inspect item-level accuracy</div>
               </div>
               <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
@@ -844,6 +902,77 @@
                   <p style="color: var(--text-muted); font-size: 13px;">Loading difficulty breakdown...</p>
                 </div>
               </div>
+            </div>
+          </div>
+
+          <!-- TOPIC-WISE ANALYTICS & BLOOM TAXONOMY -->
+          <div class="card" id="analytics-topic-card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Topic-Wise Analytics &amp; Bloom Taxonomy</div>
+                <div class="card-subtitle">Normalized topic coverage, student accuracy by topic, and cognitive depth distribution</div>
+              </div>
+            </div>
+            <div class="analytics-grid-2" style="margin-bottom: 0;">
+              <div class="table-responsive">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th>Topic</th>
+                      <th style="text-align: right;">Questions</th>
+                      <th style="text-align: right;">Attempts</th>
+                      <th style="text-align: right;">Accuracy</th>
+                    </tr>
+                  </thead>
+                  <tbody id="analytics-topics-tbody">
+                    <tr>
+                      <td colspan="4" style="text-align: center; color: var(--text-muted); padding: 20px;">Loading topic metrics...</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div>
+                <h4 style="font-size: 14px; font-weight: 700; margin-bottom: 14px; color: var(--text-main);">Bloom Cognitive Levels</h4>
+                <div id="analytics-bloom-breakdown">
+                  <p style="color: var(--text-muted); font-size: 13px;">Loading Bloom distribution...</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ITEM ANALYSIS (DIFFICULTY p & DISCRIMINATION D) -->
+          <div class="card" id="analytics-item-analysis-card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Psychometric Item Analysis</div>
+                <div class="card-subtitle">Difficulty index (p = proportion correct) and upper/lower 27% discrimination index (D) from student answers</div>
+              </div>
+              <div style="display: flex; gap: 8px; align-items: center;">
+                <select id="item-analysis-quiz-filter" class="form-select" style="min-width: 190px;" onchange="loadItemAnalysisTable()">
+                  <option value="all">All Quizzes</option>
+                </select>
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Question</th>
+                    <th>Difficulty / Bloom</th>
+                    <th style="text-align: right;">Attempts</th>
+                    <th style="text-align: right;">Difficulty (p)</th>
+                    <th style="text-align: right;">Discrimination (D)</th>
+                    <th>Health</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="analytics-item-analysis-tbody">
+                  <tr>
+                    <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 24px;">Loading item analysis...</td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
           </div>
 
@@ -913,13 +1042,31 @@
             </div>
           </div>
 
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px;">
+            <div class="form-group">
+              <label class="form-label">Difficulty Tier</label>
+              <select id="edit-difficulty" class="form-select">
+                <option value="Easy">Easy</option>
+                <option value="Medium">Medium</option>
+                <option value="Hard">Hard</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Bloom Level</label>
+              <select id="edit-bloom" class="form-select">
+                <option value="Remember">Remember</option>
+                <option value="Understand">Understand</option>
+                <option value="Apply">Apply</option>
+                <option value="Analyze">Analyze</option>
+                <option value="Evaluate">Evaluate</option>
+                <option value="Create">Create</option>
+              </select>
+            </div>
+          </div>
+
           <div class="form-group">
-            <label class="form-label">Difficulty Tier</label>
-            <select id="edit-difficulty" class="form-select">
-              <option value="Easy">Easy</option>
-              <option value="Medium">Medium</option>
-              <option value="Hard">Hard</option>
-            </select>
+            <label class="form-label">Topics (comma-separated)</label>
+            <input type="text" id="edit-topics" class="form-input" placeholder="e.g. Indexing, ACID Transactions" />
           </div>
 
           <div class="form-group" style="margin-bottom: 0;">
@@ -969,7 +1116,7 @@
             </div>
           </div>
 
-          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px;">
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px;">
             <div class="form-group">
               <label class="form-label">Difficulty Tier</label>
               <select id="create-difficulty" class="form-select">
@@ -979,12 +1126,28 @@
               </select>
             </div>
             <div class="form-group">
-              <label class="form-label">Initial Status</label>
-              <select id="create-status" class="form-select">
-                <option value="approved" selected>Approved (Ready for Quizzes)</option>
-                <option value="pending">Pending Review</option>
+              <label class="form-label">Bloom Level</label>
+              <select id="create-bloom" class="form-select">
+                <option value="Remember">Remember</option>
+                <option value="Understand" selected>Understand</option>
+                <option value="Apply">Apply</option>
+                <option value="Analyze">Analyze</option>
+                <option value="Evaluate">Evaluate</option>
+                <option value="Create">Create</option>
               </select>
             </div>
+            <div class="form-group">
+              <label class="form-label">Initial Status</label>
+              <select id="create-status" class="form-select">
+                <option value="approved" selected>Approved</option>
+                <option value="pending">Pending</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Topics (Optional, comma-separated; auto-tagged if blank)</label>
+            <input type="text" id="create-topics" class="form-input" placeholder="e.g. Database Normalization, SQL" />
           </div>
 
           <div class="form-group" style="margin-bottom: 0;">
@@ -1095,6 +1258,116 @@
         <button type="button" class="btn btn-secondary" onclick="closeModal('confirm-modal')">Cancel</button>
         <button type="button" class="btn btn-danger" id="confirm-modal-ok">Confirm</button>
       </div>
+    </div>
+  </div>
+
+  <!-- FIND SIMILAR QUESTIONS MODAL (PGVECTOR SEMANTIC SEARCH) -->
+  <div class="modal-overlay" id="similar-search-modal">
+    <div class="modal" style="max-width: 720px;">
+      <div class="modal-header">
+        <h3 style="font-size: 16px; font-weight: 700;">Find Similar Questions (Vector Search)</h3>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('similar-search-modal')">Close</button>
+      </div>
+      <div class="modal-body">
+        <form id="similar-search-form" class="ask-data-bar" style="margin-bottom: 14px;">
+          <input
+            type="text"
+            id="similar-search-input"
+            class="form-input"
+            style="flex: 1;"
+            placeholder="Enter a concept or question text to find semantic matches..."
+            required
+          />
+          <button type="submit" class="btn btn-primary" id="similar-search-btn">Search Similar</button>
+        </form>
+        <div id="similar-search-results">
+          <p style="font-size: 13px; color: var(--text-muted);">
+            Uses 768-dimensional embeddings and cosine similarity to locate semantically related questions (&gt;85% triggers duplicate warnings).
+          </p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('similar-search-modal')">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- IMPROVE QUESTION REVIEW & APPROVAL MODAL -->
+  <div class="modal-overlay" id="improve-question-modal">
+    <div class="modal" style="max-width: 760px;">
+      <div class="modal-header">
+        <h3 style="font-size: 16px; font-weight: 700;">Review AI-Improved Distractors</h3>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('improve-question-modal')">Close</button>
+      </div>
+      <form id="improve-question-form">
+        <div class="modal-body">
+          <div id="improve-loading-state" style="text-align: center; padding: 28px; display: none;">
+            <span class="spinner"></span> Analyzing item metrics and rewriting weak distractors...
+          </div>
+          <div id="improve-content-state">
+            <div id="improve-rationale-box" class="explanation-box" style="margin-top: 0; margin-bottom: 14px;"></div>
+
+            <div class="diff-compare-grid">
+              <div class="diff-pane">
+                <div class="diff-pane-title">Original Question &amp; Options</div>
+                <div id="improve-orig-stem" style="font-weight: 600; margin-bottom: 8px;"></div>
+                <ul id="improve-orig-options" style="margin-left: 18px; color: var(--text-secondary); line-height: 1.55;"></ul>
+              </div>
+              <div class="diff-pane">
+                <div class="diff-pane-title">Item Psychometrics</div>
+                <div id="improve-metrics-summary" style="line-height: 1.7; color: var(--text-secondary);"></div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Proposed Question Stem</label>
+              <textarea id="improve-q-text" class="form-textarea" rows="2" required></textarea>
+            </div>
+
+            <label class="form-label">Proposed Four Options (Correct answer selected)</label>
+            <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px;">
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <input type="radio" name="improve-correct-opt" value="0" id="improve-radio-0" required />
+                <input type="text" id="improve-opt-0" class="form-input" required />
+              </div>
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <input type="radio" name="improve-correct-opt" value="1" id="improve-radio-1" required />
+                <input type="text" id="improve-opt-1" class="form-input" required />
+              </div>
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <input type="radio" name="improve-correct-opt" value="2" id="improve-radio-2" required />
+                <input type="text" id="improve-opt-2" class="form-input" required />
+              </div>
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <input type="radio" name="improve-correct-opt" value="3" id="improve-radio-3" required />
+                <input type="text" id="improve-opt-3" class="form-input" required />
+              </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 180px 1fr; gap: 14px;">
+              <div class="form-group" style="margin-bottom: 0;">
+                <label class="form-label">Bloom Level</label>
+                <select id="improve-bloom" class="form-select">
+                  <option value="Remember">Remember</option>
+                  <option value="Understand">Understand</option>
+                  <option value="Apply">Apply</option>
+                  <option value="Analyze">Analyze</option>
+                  <option value="Evaluate">Evaluate</option>
+                  <option value="Create">Create</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin-bottom: 0;">
+                <label class="form-label">Proposed Explanation</label>
+                <textarea id="improve-explanation" class="form-textarea" rows="2" required></textarea>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('improve-question-modal')">Discard</button>
+          <button type="submit" class="btn btn-primary" id="improve-approve-btn">Approve &amp; Save</button>
+        </div>
+      </form>
     </div>
   </div>
 

@@ -66,6 +66,9 @@ document.addEventListener("DOMContentLoaded", () => {
   setupEditQuestionModal();
   setupCreateQuestionModal();
   setupAIGenerateModal();
+  setupAskDataForm();
+  setupSimilarSearchModal();
+  setupImproveQuestionModal();
   setupConfirmModal();
   setupQuizWizard();
   loadTeacherQuizzesList();
@@ -108,6 +111,7 @@ function switchTeacherSection(targetSection) {
   if (targetSection === "questions-section") {
     loadFolders().then(() => {
       loadMaterialFilterOptions();
+      loadTopicFilterOptions();
       loadQuestions();
       loadQBStats();
     });
@@ -262,6 +266,15 @@ function renderAnalyticsOverview(data) {
     }
   }
 
+  const itemQuizSelect = document.getElementById("item-analysis-quiz-filter");
+  if (itemQuizSelect) {
+    const prevItemQuiz = itemQuizSelect.value || "all";
+    itemQuizSelect.innerHTML =
+      `<option value="all">All Quizzes</option>` +
+      quizPerf.map((qp) => `<option value="${escapeHtml(qp.quizId)}">${escapeHtml(qp.title)}</option>`).join("");
+    itemQuizSelect.value = prevItemQuiz !== "all" && quizPerf.some((qp) => qp.quizId === prevItemQuiz) ? prevItemQuiz : "all";
+  }
+
   if (perfTbody) {
     if (quizPerf.length === 0) {
       perfTbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--text-muted); padding:24px;">No quizzes created yet.</td></tr>`;
@@ -296,6 +309,9 @@ function renderAnalyticsOverview(data) {
 
 async function loadTeacherAnalytics() {
   await loadDashboardData();
+  loadAiUsageQuota();
+  loadTopicAnalytics();
+  loadItemAnalysisTable();
 }
 
 function inspectSelectedQuizAnalytics() {
@@ -826,6 +842,11 @@ function renderGeneratedQuestionsReview() {
       const isChecked = genSelectedIds.has(q.id);
       const folderLabel = q.study_materials?.folder || "";
       const sourceLabel = q.study_materials?.title || "";
+      const bloomLabel = q.bloom_level || "";
+      const topicsLabel = Array.isArray(q.topics) && q.topics.length > 0 ? q.topics.join(", ") : "";
+      const maxSim = q.max_similarity ? Number(q.max_similarity) : 0;
+      const isSimFlagged = Boolean(q.isPotentialDuplicate) || maxSim > 0.85;
+      const simPct = Math.round(maxSim * 100);
 
       return `
       <div class="review-card ${isChecked ? "selected" : ""}" id="gen-card-${escapeHtml(q.id)}">
@@ -835,12 +856,24 @@ function renderGeneratedQuestionsReview() {
             <span class="review-card-qnum">Question ${idx + 1}</span>
             <span class="badge ${diffClass}">${escapeHtml(q.difficulty)}</span>
             <span class="badge ${statusClass}">${escapeHtml(q.status)}</span>
+            ${bloomLabel ? `<span class="badge badge-pending">${escapeHtml(bloomLabel)}</span>` : ""}
           </div>
-          <div style="font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 6px;">
-            ${folderLabel ? `<span>${escapeHtml(folderLabel)}</span><span>/</span>` : ""}
+          <div class="meta-line">
+            ${folderLabel ? `<span>${escapeHtml(folderLabel)}</span>` : ""}
+            ${folderLabel && sourceLabel ? `<span class="meta-sep">/</span>` : ""}
             ${sourceLabel ? `<span>${escapeHtml(sourceLabel)}</span>` : ""}
+            ${topicsLabel ? `<span class="meta-sep">·</span><span>${escapeHtml(topicsLabel)}</span>` : ""}
           </div>
         </div>
+
+        ${
+          isSimFlagged
+            ? `<div class="similarity-alert-strip">
+                <span><strong>Potential Duplicate (${simPct || ">85"}% cosine match):</strong> Similar question already exists in your Question Bank.</span>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="openSimilarSearchForQuestion('${escapeHtml(q.id)}')">Inspect Similar</button>
+              </div>`
+            : ""
+        }
 
         <div class="question-text">${escapeHtml(q.question_text)}</div>
 
@@ -876,6 +909,8 @@ function renderGeneratedQuestionsReview() {
               : ""
           }
           <button type="button" class="btn btn-secondary btn-sm" onclick="openEditModal('${escapeHtml(q.id)}', 'generated')">${Icons.edit} Edit</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="openImproveModal('${escapeHtml(q.id)}', 'generated')">${Icons.sparkles} Improve</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="openSimilarSearchForQuestion('${escapeHtml(q.id)}')">Similar</button>
           <button type="button" class="btn btn-secondary btn-sm" onclick="regenerateSingleQuestion('${escapeHtml(q.id)}', '${escapeHtml(q.material_id || "")}')">${Icons.refresh} Regenerate</button>
           <button type="button" class="btn btn-ghost-danger btn-sm" onclick="deleteGeneratedQuestion('${escapeHtml(q.id)}')">${Icons.trash} Delete</button>
         </div>
@@ -1383,6 +1418,8 @@ function setupQuestionBankFilters() {
   const diffFilter = document.getElementById("filter-difficulty");
   const folderFilter = document.getElementById("filter-folder");
   const matFilter = document.getElementById("filter-material");
+  const topicFilter = document.getElementById("filter-topic");
+  const bloomFilter = document.getElementById("filter-bloom");
   const selectAll = document.getElementById("qb-select-all");
 
   let debounceTimer;
@@ -1404,7 +1441,7 @@ function setupQuestionBankFilters() {
     });
   }
 
-  [statusFilter, diffFilter, matFilter].forEach((el) => {
+  [statusFilter, diffFilter, matFilter, topicFilter, bloomFilter].forEach((el) => {
     if (el) {
       el.addEventListener("change", () => {
         qbPage = 1;
@@ -1497,11 +1534,33 @@ async function loadQBStats() {
   }
 }
 
+async function loadTopicFilterOptions() {
+  const sel = document.getElementById("filter-topic");
+  if (!sel) return;
+  try {
+    const res = await fetch(`${API_BASE}/api/questions/topics`, { headers: Auth.getHeaders() });
+    const data = await res.json();
+    if (data.success && Array.isArray(data.topics)) {
+      const prev = sel.value || "all";
+      sel.innerHTML =
+        `<option value="all">All Topics</option>` +
+        data.topics
+          .map((t) => `<option value="${escapeHtml(t.name)}">${escapeHtml(t.name)} (${t.questionCount})</option>`)
+          .join("");
+      sel.value = prev !== "all" && data.topics.some((t) => t.name === prev) ? prev : "all";
+    }
+  } catch (err) {
+    console.error("Topics filter error:", err);
+  }
+}
+
 async function loadQuestions() {
   const status = document.getElementById("filter-status")?.value || "all";
   const difficulty = document.getElementById("filter-difficulty")?.value || "all";
   const folder = document.getElementById("filter-folder")?.value || "all";
   const materialId = document.getElementById("filter-material")?.value || "all";
+  const topic = document.getElementById("filter-topic")?.value || "all";
+  const bloom = document.getElementById("filter-bloom")?.value || "all";
   const search = document.getElementById("question-search-input")?.value || "";
   const container = document.getElementById("questions-container");
 
@@ -1515,6 +1574,8 @@ async function loadQuestions() {
     if (difficulty !== "all") url.searchParams.append("difficulty", difficulty);
     if (folder !== "all") url.searchParams.append("folder", folder);
     if (materialId !== "all") url.searchParams.append("materialId", materialId);
+    if (topic !== "all") url.searchParams.append("topic", topic);
+    if (bloom !== "all") url.searchParams.append("bloom", bloom);
     if (search.trim()) url.searchParams.append("search", search.trim());
     url.searchParams.append("page", qbPage);
     url.searchParams.append("limit", qbPageSize);
@@ -1556,6 +1617,11 @@ function renderQuestionBankList() {
       const statusClass =
         q.status === "approved" ? "badge-approved" : q.status === "rejected" ? "badge-rejected" : "badge-pending";
       const isChecked = qbSelectedIds.has(q.id);
+      const bloomLabel = q.bloom_level || "";
+      const topicsLabel = Array.isArray(q.topics) && q.topics.length > 0 ? q.topics.join(", ") : "";
+      const maxSim = q.max_similarity ? Number(q.max_similarity) : 0;
+      const isSimFlagged = Boolean(q.isPotentialDuplicate) || maxSim > 0.85;
+      const simPct = Math.round(maxSim * 100);
 
       return `
       <div class="question-card ${isChecked ? "selected" : ""}" id="qb-card-${escapeHtml(q.id)}">
@@ -1564,6 +1630,7 @@ function renderQuestionBankList() {
             <input type="checkbox" name="qb-q-check" value="${escapeHtml(q.id)}" ${isChecked ? "checked" : ""} onchange="toggleQBQuestionSelect('${escapeHtml(q.id)}', this.checked)" style="width: 16px; height: 16px;" />
             <span class="badge ${diffClass}">${escapeHtml(q.difficulty)}</span>
             <span class="badge ${statusClass}">${escapeHtml(q.status)}</span>
+            ${bloomLabel ? `<span class="badge badge-pending">${escapeHtml(bloomLabel)}</span>` : ""}
           </div>
           <div class="meta-line">
             ${
@@ -1571,9 +1638,19 @@ function renderQuestionBankList() {
                 ? `<span>${escapeHtml((q.study_materials.folder || "General") + " / " + q.study_materials.title)}</span>`
                 : "<span>Manual Bank</span>"
             }
+            ${topicsLabel ? `<span class="meta-sep">·</span><span>${escapeHtml(topicsLabel)}</span>` : ""}
             ${q.created_at ? `<span class="meta-sep">·</span><span>${escapeHtml(formatDate(q.created_at))}</span>` : ""}
           </div>
         </div>
+
+        ${
+          isSimFlagged
+            ? `<div class="similarity-alert-strip">
+                <span><strong>Similarity Warning (${simPct || ">85"}% match):</strong> Semantically overlaps another item in your bank.</span>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="openSimilarSearchForQuestion('${escapeHtml(q.id)}')">Find Similar</button>
+              </div>`
+            : ""
+        }
 
         <div class="question-text">${escapeHtml(q.question_text)}</div>
 
@@ -1614,6 +1691,8 @@ function renderQuestionBankList() {
               : ""
           }
           <button type="button" class="btn btn-secondary btn-sm" onclick="openEditModal('${escapeHtml(q.id)}', 'bank')">${Icons.edit} Edit</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="openImproveModal('${escapeHtml(q.id)}', 'bank')">${Icons.sparkles} Improve</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="openSimilarSearchForQuestion('${escapeHtml(q.id)}')">Similar</button>
           <button type="button" class="btn btn-ghost-danger btn-sm" onclick="deleteQuestion('${escapeHtml(q.id)}')">${Icons.trash} Delete</button>
         </div>
       </div>
@@ -1767,6 +1846,12 @@ function setupCreateQuestionModal() {
     const correctIdx = parseInt(document.querySelector('input[name="create-correct-opt"]:checked')?.value || "0", 10);
     const correct_answer = options[correctIdx];
     const difficulty = document.getElementById("create-difficulty").value;
+    const bloom_level = document.getElementById("create-bloom")?.value || "Understand";
+    const topicsRaw = document.getElementById("create-topics")?.value || "";
+    const topics = topicsRaw
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
     const status = document.getElementById("create-status").value;
     const explanation = document.getElementById("create-explanation").value.trim();
 
@@ -1782,6 +1867,8 @@ function setupCreateQuestionModal() {
           options,
           correct_answer,
           difficulty,
+          bloom_level,
+          topics,
           status,
           explanation,
         }),
@@ -1789,10 +1876,15 @@ function setupCreateQuestionModal() {
       const data = await res.json();
       if (data.success) {
         closeModal("create-question-modal");
-        showToast("Question added to your bank.", "success");
+        if (data.isPotentialDuplicate) {
+          showToast("Saved & flagged: semantic duplicate (>85% cosine similarity) found.", "warning");
+        } else {
+          showToast("Question added to your bank.", "success");
+        }
         const statusFilter = document.getElementById("filter-status");
         if (statusFilter) statusFilter.value = status;
         qbPage = 1;
+        loadTopicFilterOptions();
         loadQuestions();
         loadQBStats();
       } else {
@@ -1807,10 +1899,10 @@ function setupCreateQuestionModal() {
   });
 }
 
-// Duplicate Question Scanner Modal
+// Duplicate Question Scanner Modal (Vector Cosine Similarity > 0.85)
 async function openDuplicatesModal() {
   const body = document.getElementById("duplicates-modal-body");
-  if (body) body.innerHTML = `<div style="text-align:center; padding:30px;"><span class="spinner"></span> Scanning Question Bank for near-duplicates...</div>`;
+  if (body) body.innerHTML = `<div style="text-align:center; padding:30px;"><span class="spinner"></span> Computing 768-d embeddings and scanning for cosine similarity &gt; 85%...</div>`;
   openModal("duplicates-modal");
 
   try {
@@ -1825,7 +1917,7 @@ async function openDuplicatesModal() {
       body.innerHTML = `
         <div style="text-align:center; padding:28px; background:var(--success-light); border:1px solid var(--success-border); border-radius:var(--radius-md); color:var(--success-text);">
           <strong>No duplicate questions detected.</strong>
-          <p style="font-size:13px; margin-top:4px;">All questions in your bank appear sufficiently distinct.</p>
+          <p style="font-size:13px; margin-top:4px;">All questions in your bank have cosine similarity &le; 85%.</p>
         </div>
       `;
       return;
@@ -1833,7 +1925,7 @@ async function openDuplicatesModal() {
 
     body.innerHTML = `
       <p style="font-size:13.5px; color:var(--text-muted); margin-bottom:14px;">
-        Found <strong class="mono">${data.pairs.length}</strong> pair(s) with 70%+ word overlap. Remove redundant items below:
+        Found <strong class="mono">${data.pairs.length}</strong> pair(s) above 0.85 cosine similarity threshold:
       </p>
       ${data.pairs
         .map(
@@ -1902,13 +1994,19 @@ function setupEditQuestionModal() {
     const correctRadio = document.querySelector('input[name="edit-correct-opt"]:checked')?.value;
     const correct_answer = options[parseInt(correctRadio, 10)];
     const difficulty = document.getElementById("edit-difficulty").value;
+    const bloom_level = document.getElementById("edit-bloom")?.value || "Understand";
+    const topicsRaw = document.getElementById("edit-topics")?.value || "";
+    const topics = topicsRaw
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
     const explanation = document.getElementById("edit-explanation").value;
 
     try {
       const res = await fetch(`${API_BASE}/api/questions/${editingQuestionId}`, {
         method: "PUT",
         headers: { ...Auth.getHeaders(), "Content-Type": "application/json" },
-        body: JSON.stringify({ question_text, options, correct_answer, difficulty, explanation }),
+        body: JSON.stringify({ question_text, options, correct_answer, difficulty, bloom_level, topics, explanation }),
       });
       const data = await res.json();
       if (data.success) {
@@ -1922,11 +2020,14 @@ function setupEditQuestionModal() {
             target.options = options;
             target.correct_answer = correct_answer;
             target.difficulty = difficulty;
+            target.bloom_level = bloom_level;
+            target.topics = data.question?.topics || topics;
             target.explanation = explanation;
             saveGeneratedReviewSession();
             renderGeneratedQuestionsReview();
           }
         }
+        loadTopicFilterOptions();
         loadQuestions();
         loadQBStats();
       } else {
@@ -1960,6 +2061,10 @@ function openEditModal(id, source = "bank") {
   if (radioToSelect) radioToSelect.checked = true;
 
   document.getElementById("edit-difficulty").value = q.difficulty || "Medium";
+  const editBloomEl = document.getElementById("edit-bloom");
+  if (editBloomEl) editBloomEl.value = q.bloom_level || "Understand";
+  const editTopicsEl = document.getElementById("edit-topics");
+  if (editTopicsEl) editTopicsEl.value = Array.isArray(q.topics) ? q.topics.join(", ") : "";
   document.getElementById("edit-explanation").value = q.explanation || "";
 
   openModal("edit-question-modal");
@@ -3130,4 +3235,499 @@ async function viewQuizDeepAnalytics(quizId) {
   } catch (err) {
     showToast("Analytics error: " + err.message, "error");
   }
+}
+
+// ====================================================================
+// 5. AI DBMS ANALYTICS, PGVECTOR SIMILAR SEARCH & ITEM IMPROVEMENT
+// ====================================================================
+let improvingQuestionId = null;
+let improvingSource = "bank";
+
+async function loadAiUsageQuota() {
+  const el = document.getElementById("ask-ai-quota");
+  if (!el) return;
+  try {
+    const res = await fetch(`${API_BASE}/api/analytics/ai-usage`, { headers: Auth.getHeaders() });
+    const data = await res.json();
+    if (data.success && data.quota) {
+      el.textContent = `Daily AI calls: ${data.quota.used ?? 0} / ${data.quota.limit}`;
+    }
+  } catch (err) {
+    console.error("Quota load error:", err);
+  }
+}
+
+function setupAskDataForm() {
+  const form = document.getElementById("ask-data-form");
+  if (!form) return;
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const input = document.getElementById("ask-data-input");
+    const question = input?.value.trim();
+    if (!question) return;
+    await executeAskDataQuery(question);
+  });
+}
+
+function runSampleAskQuery(questionText) {
+  const input = document.getElementById("ask-data-input");
+  if (input) input.value = questionText;
+  executeAskDataQuery(questionText);
+}
+
+async function executeAskDataQuery(question) {
+  const btn = document.getElementById("ask-data-submit-btn");
+  const sqlWrapper = document.getElementById("ask-sql-wrapper");
+  const sqlOut = document.getElementById("ask-sql-output");
+  const metaOut = document.getElementById("ask-query-meta");
+  const resultsEl = document.getElementById("ask-results-container");
+
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = `<span class="spinner"></span> Querying...`;
+  }
+  if (resultsEl) {
+    resultsEl.innerHTML = `<div style="padding:18px; text-align:center;"><span class="spinner"></span> Translating to read-only SQL...</div>`;
+  }
+
+  try {
+    const res = await fetch(`${API_BASE}/api/analytics/ask`, {
+      method: "POST",
+      headers: { ...Auth.getHeaders(), "Content-Type": "application/json" },
+      body: JSON.stringify({ question }),
+    });
+    const data = await res.json();
+
+    if (data.quota) {
+      const qEl = document.getElementById("ask-ai-quota");
+      if (qEl) qEl.textContent = `Daily AI calls: ${data.quota.used ?? 0} / ${data.quota.limit}`;
+    } else {
+      loadAiUsageQuota();
+    }
+
+    if (!data.success) {
+      if (data.sql && sqlWrapper && sqlOut) {
+        sqlWrapper.style.display = "block";
+        sqlOut.textContent = data.sql;
+        if (metaOut) metaOut.textContent = "Rejected by guardrail";
+      } else if (sqlWrapper) {
+        sqlWrapper.style.display = "none";
+      }
+      if (resultsEl) {
+        resultsEl.innerHTML = `<div style="padding:12px 14px; background:var(--danger-light); border:1px solid var(--danger-border); border-radius:var(--radius-sm); color:var(--danger-text); font-size:13px;">${escapeHtml(data.message || "Query rejected.")}</div>`;
+      }
+      return;
+    }
+
+    if (sqlWrapper && sqlOut) {
+      sqlWrapper.style.display = "block";
+      sqlOut.textContent = data.sql || "";
+      if (metaOut) {
+        const cacheLabel = data.cached ? "Cached AI plan" : "Fresh AI plan";
+        metaOut.textContent = `${data.rowCount ?? (data.rows || []).length} row(s) · ${cacheLabel}`;
+      }
+    }
+
+    renderAskSqlResults(data.rows || [], data.explanation);
+  } catch (err) {
+    if (resultsEl) {
+      resultsEl.innerHTML = `<div style="color:var(--danger); font-size:13px;">Error: ${escapeHtml(err.message)}</div>`;
+    }
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "Run Query";
+    }
+  }
+}
+
+function renderAskSqlResults(rows, explanation) {
+  const resultsEl = document.getElementById("ask-results-container");
+  if (!resultsEl) return;
+
+  if (!Array.isArray(rows) || rows.length === 0) {
+    resultsEl.innerHTML = `
+      <div style="padding:16px; background:var(--bg-subtle); border:1px solid var(--border-color); border-radius:var(--radius-sm); font-size:13px; color:var(--text-muted);">
+        ${explanation ? `<div style="margin-bottom:4px; color:var(--text-main);"><strong>Summary:</strong> ${escapeHtml(explanation)}</div>` : ""}
+        Query returned 0 rows.
+      </div>`;
+    return;
+  }
+
+  const cols = Object.keys(rows[0]).filter((c) => c !== "teacher_id");
+  resultsEl.innerHTML = `
+    ${explanation ? `<div style="font-size:12.5px; color:var(--text-muted); margin-bottom:8px;">${escapeHtml(explanation)}</div>` : ""}
+    <div class="table-responsive" style="max-height: 300px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: var(--radius-sm);">
+      <table class="table">
+        <thead>
+          <tr>${cols.map((c) => `<th>${escapeHtml(c.replace(/_/g, " "))}</th>`).join("")}</tr>
+        </thead>
+        <tbody>
+          ${rows
+            .map(
+              (r) =>
+                `<tr>${cols
+                  .map((c) => {
+                    const val = r[c];
+                    const txt = val === null || val === undefined ? "-" : typeof val === "object" ? JSON.stringify(val) : String(val);
+                    return `<td style="font-size:13px;">${escapeHtml(txt.length > 110 ? txt.substring(0, 110) + "..." : txt)}</td>`;
+                  })
+                  .join("")}</tr>`
+            )
+            .join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+async function loadTopicAnalytics() {
+  const tbody = document.getElementById("analytics-topics-tbody");
+  const bloomEl = document.getElementById("analytics-bloom-breakdown");
+  if (!tbody && !bloomEl) return;
+
+  try {
+    const res = await fetch(`${API_BASE}/api/analytics/topics`, { headers: Auth.getHeaders() });
+    const data = await res.json();
+    if (!data.success) return;
+
+    if (tbody) {
+      const topics = data.topics || [];
+      if (topics.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:var(--text-muted); padding:20px;">No topic tags recorded yet.</td></tr>`;
+      } else {
+        tbody.innerHTML = topics
+          .map(
+            (t) => `
+          <tr>
+            <td style="font-weight:600;">${escapeHtml(t.topicName)}</td>
+            <td class="mono" style="text-align:right;">${t.questionCount}</td>
+            <td class="mono" style="text-align:right;">${t.timesAnswered}</td>
+            <td class="mono" style="text-align:right;">${t.accuracyPercentage !== null ? `${t.accuracyPercentage}%` : "-"}</td>
+          </tr>
+        `
+          )
+          .join("");
+      }
+    }
+
+    if (bloomEl) {
+      const bloom = data.bloomBreakdown || {};
+      const order = ["Remember", "Understand", "Apply", "Analyze", "Evaluate", "Create"];
+      const total = order.reduce((s, k) => s + (bloom[k] || 0), 0);
+      bloomEl.innerHTML = order
+        .map((level) => {
+          const val = bloom[level] || 0;
+          const pct = total > 0 ? Math.round((val / total) * 100) : 0;
+          const cls = level === "Evaluate" || level === "Create" ? "danger" : level === "Analyze" || level === "Apply" ? "warning" : "";
+          return `
+            <div class="bar-chart-row">
+              <span style="font-weight:600; color:var(--text-secondary);">${escapeHtml(level)}</span>
+              <div class="bar-track"><div class="bar-fill ${cls}" style="width:${pct}%;"></div></div>
+              <span class="mono" style="text-align:right; color:var(--text-muted);">${val} (${pct}%)</span>
+            </div>
+          `;
+        })
+        .join("");
+    }
+  } catch (err) {
+    console.error("Topic analytics error:", err);
+  }
+}
+
+async function loadItemAnalysisTable() {
+  const tbody = document.getElementById("analytics-item-analysis-tbody");
+  const quizId = document.getElementById("item-analysis-quiz-filter")?.value || "all";
+  if (!tbody) return;
+
+  try {
+    const base = API_BASE || window.location.origin;
+    const url = new URL(`${base}/api/analytics/item-analysis`, window.location.origin);
+    if (quizId && quizId !== "all") url.searchParams.append("quizId", quizId);
+
+    const res = await fetch(url, { headers: Auth.getHeaders() });
+    const data = await res.json();
+    if (!data.success) {
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--danger);">${escapeHtml(data.message || "Load failed")}</td></tr>`;
+      return;
+    }
+
+    const items = data.items || [];
+    if (items.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:24px;">No questions available for item analysis yet.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = items
+      .map((item) => {
+        const pDisplay = item.difficultyIndex !== null && item.difficultyIndex !== undefined ? Number(item.difficultyIndex).toFixed(2) : "-";
+        const dDisplay = item.discriminationIndex !== null && item.discriminationIndex !== undefined ? Number(item.discriminationIndex).toFixed(2) : "-";
+        const healthBadge =
+          item.healthFlag === "Healthy"
+            ? "badge-approved"
+            : item.healthFlag === "No Attempts"
+            ? "badge-pending"
+            : "badge-rejected";
+
+        return `
+        <tr>
+          <td style="max-width:300px; font-size:13px;">${escapeHtml((item.questionText || "").substring(0, 82))}${(item.questionText || "").length > 82 ? "..." : ""}</td>
+          <td style="font-size:12.5px;">${escapeHtml(item.difficulty)} · ${escapeHtml(item.bloomLevel || "Understand")}</td>
+          <td class="mono" style="text-align:right;">${item.timesAnswered}</td>
+          <td class="mono" style="text-align:right;">${pDisplay}</td>
+          <td class="mono" style="text-align:right;">${dDisplay}</td>
+          <td><span class="badge ${healthBadge}">${escapeHtml(item.healthFlag)}</span></td>
+          <td>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="openImproveModal('${escapeHtml(item.questionId)}', 'analytics')">
+              ${Icons.sparkles} Improve question
+            </button>
+          </td>
+        </tr>
+      `;
+      })
+      .join("");
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--danger);">${escapeHtml(err.message)}</td></tr>`;
+  }
+}
+
+// Semantic Similarity Search Modal (pgvector)
+function openSimilarSearchModal() {
+  const input = document.getElementById("similar-search-input");
+  const results = document.getElementById("similar-search-results");
+  if (input) input.value = "";
+  if (results) {
+    results.innerHTML = `<p style="font-size:13px; color:var(--text-muted);">Uses 768-dimensional embeddings and cosine similarity to locate semantically related questions (&gt;85% triggers duplicate warnings).</p>`;
+  }
+  openModal("similar-search-modal");
+}
+
+function openSimilarSearchForQuestion(questionId) {
+  const q =
+    currentQuestions.find((item) => item.id === questionId) ||
+    generatedQuestions.find((item) => item.id === questionId);
+  const input = document.getElementById("similar-search-input");
+  if (input) input.value = q?.question_text || "";
+  openModal("similar-search-modal");
+  runSimilarSearch({ questionId, query: q?.question_text || "" });
+}
+
+function setupSimilarSearchModal() {
+  const form = document.getElementById("similar-search-form");
+  if (!form) return;
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const query = document.getElementById("similar-search-input")?.value.trim() || "";
+    if (!query) return;
+    await runSimilarSearch({ query });
+  });
+}
+
+async function runSimilarSearch({ query = "", questionId = null }) {
+  const resultsEl = document.getElementById("similar-search-results");
+  const btn = document.getElementById("similar-search-btn");
+  if (btn) btn.disabled = true;
+  if (resultsEl) {
+    resultsEl.innerHTML = `<div style="text-align:center; padding:24px;"><span class="spinner"></span> Searching embedding space...</div>`;
+  }
+
+  try {
+    const res = await fetch(`${API_BASE}/api/questions/similar`, {
+      method: "POST",
+      headers: { ...Auth.getHeaders(), "Content-Type": "application/json" },
+      body: JSON.stringify({ query, questionId, threshold: 0.35, limit: 10 }),
+    });
+    const data = await res.json();
+    if (!data.success) {
+      if (resultsEl) resultsEl.innerHTML = `<p style="color:var(--danger);">${escapeHtml(data.message || "Search failed")}</p>`;
+      return;
+    }
+
+    const matches = data.matches || [];
+    if (matches.length === 0) {
+      if (resultsEl) resultsEl.innerHTML = `<p style="color:var(--text-muted); padding:14px;">No similar questions matched above cosine similarity 0.35.</p>`;
+      return;
+    }
+
+    if (resultsEl) {
+      resultsEl.innerHTML = matches
+        .map((m) => {
+          const pct = Math.round(Number(m.similarity || 0) * 100);
+          const isDup = Number(m.similarity || 0) > 0.85;
+          return `
+          <div class="question-card" style="padding:14px; margin-bottom:10px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
+              <div style="display:flex; gap:8px; align-items:center;">
+                <span class="badge ${isDup ? "badge-rejected" : "badge-medium"}">${pct}% Cosine Match${isDup ? " (Duplicate Risk)" : ""}</span>
+                <span class="badge badge-pending">${escapeHtml(m.difficulty || "Medium")}</span>
+                ${m.bloom_level ? `<span class="badge badge-pending">${escapeHtml(m.bloom_level)}</span>` : ""}
+              </div>
+              <span style="font-size:12px; color:var(--text-muted);">${escapeHtml(m.status || "")}</span>
+            </div>
+            <div style="font-size:14px; font-weight:600; color:var(--text-main);">${escapeHtml(m.question_text)}</div>
+            ${Array.isArray(m.topics) && m.topics.length ? `<div style="font-size:12px; color:var(--text-muted); margin-top:4px;">Topics: ${escapeHtml(m.topics.join(", "))}</div>` : ""}
+          </div>
+        `;
+        })
+        .join("");
+    }
+  } catch (err) {
+    if (resultsEl) resultsEl.innerHTML = `<p style="color:var(--danger);">${escapeHtml(err.message)}</p>`;
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+// Improve Question Modal (Teacher approves before saving)
+async function openImproveModal(questionId, source = "bank") {
+  improvingQuestionId = questionId;
+  improvingSource = source;
+
+  const loadingEl = document.getElementById("improve-loading-state");
+  const contentEl = document.getElementById("improve-content-state");
+  const approveBtn = document.getElementById("improve-approve-btn");
+
+  if (loadingEl) loadingEl.style.display = "block";
+  if (contentEl) contentEl.style.display = "none";
+  if (approveBtn) approveBtn.disabled = true;
+  openModal("improve-question-modal");
+
+  try {
+    const res = await fetch(`${API_BASE}/api/questions/${questionId}/improve`, {
+      method: "POST",
+      headers: { ...Auth.getHeaders(), "Content-Type": "application/json" },
+    });
+    const data = await res.json();
+
+    if (!data.success) {
+      showToast(data.message || "Could not generate improvement.", "error");
+      closeModal("improve-question-modal");
+      return;
+    }
+
+    const orig = data.original || {};
+    const sug = data.suggestion || {};
+    const metrics = data.itemStats || {};
+
+    const rationaleEl = document.getElementById("improve-rationale-box");
+    if (rationaleEl) {
+      rationaleEl.innerHTML = `<strong>AI Distractor Critique:</strong> ${escapeHtml(sug.rationale || "Weak distractors tightened for clearer discrimination.")}${data.cached ? " <em>(Cached)</em>" : ""}`;
+    }
+
+    const origStem = document.getElementById("improve-orig-stem");
+    if (origStem) origStem.textContent = orig.question_text || "";
+
+    const origOpts = document.getElementById("improve-orig-options");
+    if (origOpts) {
+      origOpts.innerHTML = (orig.options || [])
+        .map((o) => {
+          const isKey = String(o).trim() === String(orig.correct_answer || "").trim();
+          return `<li>${escapeHtml(o)}${isKey ? " <strong>(Key)</strong>" : ""}</li>`;
+        })
+        .join("");
+    }
+
+    const metricsEl = document.getElementById("improve-metrics-summary");
+    if (metricsEl) {
+      const pTxt = metrics.difficultyIndex !== null && metrics.difficultyIndex !== undefined ? Number(metrics.difficultyIndex).toFixed(2) : "N/A";
+      const dTxt = metrics.discriminationIndex !== null && metrics.discriminationIndex !== undefined ? Number(metrics.discriminationIndex).toFixed(2) : "N/A";
+      metricsEl.innerHTML = `
+        <div><strong>Attempts:</strong> <span class="mono">${metrics.timesAnswered ?? 0}</span></div>
+        <div><strong>Difficulty Index (p):</strong> <span class="mono">${pTxt}</span></div>
+        <div><strong>Discrimination Index (D):</strong> <span class="mono">${dTxt}</span></div>
+        <div><strong>Current Bloom:</strong> ${escapeHtml(orig.bloom_level || "Understand")}</div>
+      `;
+    }
+
+    document.getElementById("improve-q-text").value = sug.question || orig.question_text || "";
+    const sugOpts = Array.isArray(sug.options) && sug.options.length === 4 ? sug.options : orig.options || ["", "", "", ""];
+    document.getElementById("improve-opt-0").value = sugOpts[0] || "";
+    document.getElementById("improve-opt-1").value = sugOpts[1] || "";
+    document.getElementById("improve-opt-2").value = sugOpts[2] || "";
+    document.getElementById("improve-opt-3").value = sugOpts[3] || "";
+
+    const matchIdx = sugOpts.findIndex((o) => String(o).trim() === String(sug.correctAnswer || orig.correct_answer || "").trim());
+    const radio = document.getElementById(`improve-radio-${matchIdx >= 0 ? matchIdx : 0}`);
+    if (radio) radio.checked = true;
+
+    const bloomSel = document.getElementById("improve-bloom");
+    if (bloomSel) bloomSel.value = sug.bloomLevel || orig.bloom_level || "Understand";
+
+    document.getElementById("improve-explanation").value = sug.explanation || orig.explanation || "";
+
+    if (loadingEl) loadingEl.style.display = "none";
+    if (contentEl) contentEl.style.display = "block";
+    if (approveBtn) approveBtn.disabled = false;
+    loadAiUsageQuota();
+  } catch (err) {
+    showToast("Improve error: " + err.message, "error");
+    closeModal("improve-question-modal");
+  }
+}
+
+function setupImproveQuestionModal() {
+  const form = document.getElementById("improve-question-form");
+  const approveBtn = document.getElementById("improve-approve-btn");
+  if (!form) return;
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!improvingQuestionId) return;
+
+    const question_text = document.getElementById("improve-q-text").value.trim();
+    const options = [
+      document.getElementById("improve-opt-0").value.trim(),
+      document.getElementById("improve-opt-1").value.trim(),
+      document.getElementById("improve-opt-2").value.trim(),
+      document.getElementById("improve-opt-3").value.trim(),
+    ];
+    const correctIdx = parseInt(document.querySelector('input[name="improve-correct-opt"]:checked')?.value || "0", 10);
+    const correct_answer = options[correctIdx];
+    const bloom_level = document.getElementById("improve-bloom")?.value || "Understand";
+    const explanation = document.getElementById("improve-explanation").value.trim();
+
+    if (approveBtn) {
+      approveBtn.disabled = true;
+      approveBtn.innerHTML = `<span class="spinner"></span> Saving...`;
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/api/questions/${improvingQuestionId}`, {
+        method: "PUT",
+        headers: { ...Auth.getHeaders(), "Content-Type": "application/json" },
+        body: JSON.stringify({ question_text, options, correct_answer, bloom_level, explanation }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        closeModal("improve-question-modal");
+        showToast("Improved question approved and saved.", "success");
+
+        if (improvingSource === "generated") {
+          const target = generatedQuestions.find((q) => q.id === improvingQuestionId);
+          if (target) {
+            target.question_text = question_text;
+            target.options = options;
+            target.correct_answer = correct_answer;
+            target.bloom_level = bloom_level;
+            target.explanation = explanation;
+            saveGeneratedReviewSession();
+            renderGeneratedQuestionsReview();
+          }
+        }
+        loadQuestions();
+        loadItemAnalysisTable();
+        loadTopicAnalytics();
+      } else {
+        showToast(data.message || "Failed to save improved question.", "error");
+      }
+    } catch (err) {
+      showToast("Save failed: " + err.message, "error");
+    } finally {
+      if (approveBtn) {
+        approveBtn.disabled = false;
+        approveBtn.textContent = "Approve & Save";
+      }
+    }
+  });
 }

@@ -125,7 +125,7 @@ export async function login(req, res) {
 export async function quickAccess(req, res) {
   const role = req.body.role === "student" ? "student" : "teacher";
   const email = `${role}@college.edu`;
-  const password = "Password123!";
+  const password = process.env.DEMO_ACCOUNT_PASSWORD || "";
 
   try {
     if (!isSupabaseConfigured) {
@@ -138,6 +138,13 @@ export async function quickAccess(req, res) {
           full_name: role === "teacher" ? "Prof. Alan Turing" : "Alex Student",
           email,
         },
+      });
+    }
+
+    if (!password) {
+      return res.status(400).json({
+        success: false,
+        message: "Quick access requires DEMO_ACCOUNT_PASSWORD in server environment or standard login.",
       });
     }
 

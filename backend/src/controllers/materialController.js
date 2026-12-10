@@ -2,6 +2,7 @@ import fs from "fs";
 import { supabaseAdmin, isSupabaseConfigured } from "../config/supabase.js";
 import { generateMCQsFromPDF } from "../services/geminiService.js";
 import { localStore } from "../services/localStore.js";
+import { saveQuestionsWithEmbeddingsAndTopics } from "./questionController.js";
 
 /**
  * Encodes folder & sort metadata cleanly inside material title when stored in Supabase
@@ -126,6 +127,7 @@ async function processSingleUploadedFile(file, {
 
   const materialId = materialRecord.id;
   let generatedQuestions = [];
+  let duplicateFlagsCount = 0;
 
   if (generateQuestions) {
     try {
@@ -133,39 +135,24 @@ async function processSingleUploadedFile(file, {
         count: questionCount,
         customInstructions,
         difficultyPreference,
+        userId: teacherId,
       });
 
       const statusVal = autoApprove ? "approved" : "pending";
-      const rowsToInsert = aiQuestions.map((q) => ({
-        material_id: materialId,
-        teacher_id: teacherId,
-        question_text: q.question,
-        options: q.options,
-        correct_answer: q.correctAnswer,
-        difficulty: q.difficulty,
-        explanation: q.explanation,
-        status: statusVal,
-      }));
-
-      if (isSupabaseConfigured && materialId) {
-        const { data: insertedQuestions, error: qError } = await supabaseAdmin
-          .from("questions")
-          .insert(rowsToInsert)
-          .select();
-
-        if (!qError && insertedQuestions) {
-          generatedQuestions = insertedQuestions.map((q) => ({
-            ...q,
-            study_materials: { id: materialId, title: cleanTitle, folder: cleanFolder },
-          }));
-        }
-      } else {
-        generatedQuestions = localStore.insertMany("questions", rowsToInsert).map((q) => ({
-          ...q,
-          study_materials: { id: materialId, title: cleanTitle, folder: cleanFolder },
-        }));
-      }
+      const saved = await saveQuestionsWithEmbeddingsAndTopics({
+        teacherId,
+        userId: teacherId,
+        items: aiQuestions,
+        materialId,
+        materialMeta: { id: materialId, title: cleanTitle, folder: cleanFolder },
+        statusValue: statusVal,
+      });
+      generatedQuestions = saved.savedQuestions;
+      duplicateFlagsCount = saved.duplicateFlagsCount;
     } catch (aiError) {
+      if (aiError.status === 429) {
+        throw aiError;
+      }
       console.error("AI Generation Warning during upload:", aiError.message);
     }
   }
@@ -182,6 +169,7 @@ async function processSingleUploadedFile(file, {
       questionCount: generatedQuestions.length,
     },
     questions: generatedQuestions,
+    duplicateFlagsCount,
   };
 }
 
@@ -220,13 +208,15 @@ export async function uploadMaterial(req, res) {
       message: "Study material uploaded successfully.",
       material: result.material,
       generatedQuestionsCount: result.questions.length,
+      duplicateFlagsCount: result.duplicateFlagsCount || 0,
       questions: result.questions,
     });
   } catch (error) {
     console.error("Upload error:", error);
-    return res.status(500).json({
+    return res.status(error.status === 429 ? 429 : 500).json({
       success: false,
       message: error.message || "Failed to process PDF upload.",
+      quota: error.quota,
     });
   }
 }
@@ -289,9 +279,10 @@ export async function uploadBatchMaterials(req, res) {
     });
   } catch (error) {
     console.error("Batch upload error:", error);
-    return res.status(500).json({
+    return res.status(error.status === 429 ? 429 : 500).json({
       success: false,
       message: error.message || "Failed to process batch upload.",
+      quota: error.quota,
     });
   }
 }
